@@ -1,0 +1,10 @@
+catalog: catalog.yaml
+default_expression: neutral
+font: '@package/capabilities/screen/assets/SimHei.ttf'
+font_size: 26
+width: 800
+height: 480
+monitor_index: 0
+fullscreen: true
+request_timeout: 5
+output_name: DP-0

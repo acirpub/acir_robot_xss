@@ -1,0 +1,9 @@
+device: 4
+backend: v4l2
+width: 640
+height: 480
+fps: 30
+pixel_format: YUYV
+reconnect_interval: 2
+max_frame_age: 2
+calibration_file: null

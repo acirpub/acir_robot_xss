@@ -1,0 +1,17 @@
+asr_config: asr/config.yaml
+channel_index: 0
+channels: 1
+check_interval: 0.5
+enable_tts: true
+input_device: null
+max_speak_seconds: 120
+max_speech_seconds: 30
+min_speech_seconds: 0.3
+output_device: null
+pre_speech_seconds: 0.25
+sample_rate: 16000
+silence_seconds: 1
+tts_config: tts/config.yaml
+vad_config: vad/config.yaml
+voice: zf_001
+window_seconds: 1

@@ -1,0 +1,275 @@
+from dataclasses import dataclass
+from pathlib import Path
+import logging
+import queue
+import threading
+import time
+import uuid
+import numpy as np
+from .._support import Capability, Events, Task, config_values, positive, relative_path
+from ..types import AsrResult, CapabilityError, Code, Result
+from .text_normalizer import normalize, segments
+from .vad.segmenter import Segmenter
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class VoiceConfig:
+    asr_config: str
+    vad_config: str
+    tts_config: str
+    input_device: int | str | None = None
+    output_device: int | str | None = None
+    sample_rate: int = 16000
+    channels: int = 1
+    channel_index: int = 0
+    check_interval: float = .5
+    window_seconds: float = 1
+    pre_speech_seconds: float = .25
+    silence_seconds: float = 1
+    min_speech_seconds: float = .3
+    max_speech_seconds: float = 30
+    voice: str = "zf_001"
+    max_speak_seconds: float = 120
+    enable_tts: bool = True
+
+    def __post_init__(self):
+        if self.sample_rate != 16000 or self.channels < 1 or not 0 <= self.channel_index < self.channels:
+            raise ValueError("V1 requires 16k audio and a valid selected channel")
+        for name in ("check_interval", "window_seconds", "silence_seconds", "min_speech_seconds", "max_speech_seconds", "max_speak_seconds"):
+            positive(getattr(self, name), name)
+        positive(self.pre_speech_seconds, "pre_speech_seconds", allow_zero=True)
+        if self.check_interval > self.window_seconds or self.min_speech_seconds > self.max_speech_seconds:
+            raise ValueError("Invalid VAD timing")
+
+    @classmethod
+    def from_yaml(cls, path):
+        base, data = config_values(path)
+        for key in ("asr_config", "vad_config", "tts_config"):
+            data[key] = str(relative_path(base, data[key]))
+        return cls(**data)
+
+
+class Voice(Capability):
+    def __init__(self, config=None, *, asr_factory=None, vad_factory=None, tts_factory=None, audio_factory=None):
+        super().__init__()
+        self.config = config or VoiceConfig.from_yaml(Path(__file__).with_name("config.yaml"))
+        self._factories = (asr_factory, vad_factory, tts_factory, audio_factory)
+        self._asr = self._vad = self._tts = self._audio = None
+        self._events = Events()
+        self._queue = queue.Queue(100)
+        self._stop = threading.Event()
+        self._thread = None
+        self._enabled = True
+        self._epoch = 0
+        self._speaking = False
+        self._recognizing = False
+        self._task = None
+        self._last_audio = 0.
+        self._dropped = 0
+        self._input_status = ""
+        self._delivery_guard = threading.RLock()
+
+    def start(self):
+        with self._guard:
+            if self.state == "READY":
+                return
+            if self._thread and self._thread.is_alive() or self._task and not self._task.done:
+                raise CapabilityError(Code.BUSY, "Previous voice work still active")
+            self.state = "STARTING"
+            try:
+                from .asr.paraformer import Paraformer
+                from .vad.detector import Silero
+                from .tts.easy_tts import EasyTTS
+                from .audio import AudioDevices
+                factories = tuple(a or b for a, b in zip(self._factories, (Paraformer, Silero, EasyTTS, AudioDevices)))
+                self._audio = factories[3](self.config)
+                if hasattr(self._audio, "reserve"):
+                    self._audio.reserve()  # Lock BEFORE expensive model loading.
+                self._asr = factories[0](self.config.asr_config)
+                self._vad = factories[1](self.config.vad_config)
+                self._tts = factories[2](self.config.tts_config) if self.config.enable_tts else None
+                self._stop.clear()
+                self._flush()
+                self._audio.open(self._on_audio)
+                self.state = "READY"
+                self._thread = threading.Thread(target=self._listen, daemon=True, name="voice-asr")
+                self._thread.start()
+            except Exception as exc:
+                self.state, self.last_error = "ERROR", str(exc)
+                for backend in (self._audio, self._tts, self._vad, self._asr):
+                    if backend is not None:
+                        backend.close()
+                self._audio = self._tts = self._vad = self._asr = None
+                raise
+
+    def _flush(self):
+        self._epoch += 1
+        while True:
+            try:
+                self._queue.get_nowait()
+            except queue.Empty:
+                break
+
+    def _on_audio(self, data, status=""):
+        self._last_audio = time.monotonic()
+        if status:
+            self._input_status = status
+        if self.state != "READY" or not self._enabled or self._speaking:
+            return
+        mono = np.asarray(data, dtype=np.float32)
+        if mono.ndim == 2:
+            mono = mono[:, self.config.channel_index]
+        if mono.ndim != 1 or not np.isfinite(mono).all():
+            self._input_status = "Invalid audio block"; return
+        try:
+            self._queue.put_nowait((self._epoch, mono.copy()))
+        except queue.Full:
+            # Invalidate the whole utterance rather than stitch across a gap.
+            self._dropped += 1
+            self._flush()
+
+    def _listen(self):
+        c = self.config
+        segmenter = Segmenter(c.sample_rate, c.pre_speech_seconds, c.silence_seconds,
+                              c.min_speech_seconds, c.max_speech_seconds)
+        window = np.empty(0, dtype=np.float32)
+        pending = np.empty(0, dtype=np.float32)
+        epoch = -1
+        hop = int(c.check_interval * c.sample_rate)
+        window_size = int(c.window_seconds * c.sample_rate)
+        try:
+            while not self._stop.is_set():
+                try:
+                    block_epoch, block = self._queue.get(timeout=.1)
+                except queue.Empty:
+                    continue
+                if block_epoch != self._epoch:
+                    continue
+                if epoch != block_epoch:
+                    epoch = block_epoch; segmenter.reset(); self._vad.reset()
+                    window = np.empty(0, dtype=np.float32); pending = window.copy()
+                pending = np.concatenate((pending, block))
+                while pending.size >= hop:
+                    chunk, pending = pending[:hop], pending[hop:]
+                    window = np.concatenate((window, chunk))[-window_size:]
+                    speech = self._vad.speech(window, c.sample_rate)
+                    audio = segmenter.feed(chunk, speech)
+                    if audio is None:
+                        continue
+                    with self._guard:
+                        if epoch != self._epoch or not self._enabled or self._speaking:
+                            break
+                        self._recognizing = True
+                    try:
+                        text = str(self._asr.recognize(audio)).strip()
+                        with self._guard:
+                            if text and epoch == self._epoch and self._enabled and not self._speaking:
+                                self._events.publish((epoch, AsrResult(uuid.uuid4().hex, text, time.time())))
+                    finally:
+                        self._recognizing = False
+        except Exception as exc:
+            self.last_error, self.state = str(exc), "ERROR"
+            log.exception("Voice ASR worker failed")
+
+    def subscribe_asr(self, callback):
+        def deliver(item):
+            epoch, result = item
+            with self._delivery_guard:
+                with self._guard:
+                    if epoch != self._epoch or not self._enabled or self._speaking:
+                        return
+                callback(result)
+        return self._events.subscribe(deliver, 50)
+
+    def set_asr_enabled(self, enabled):
+        if type(enabled) is not bool:
+            raise CapabilityError(Code.INVALID_ARGUMENT, "enabled must be bool")
+        # Wait for any already-entered delivery to finish before confirming the
+        # switch. Queued/in-flight inference results are epoch-invalidated.
+        with self._delivery_guard:
+            with self._guard:
+                self._require_ready()
+                self._enabled = enabled
+                self._flush()
+        return Result()
+
+    def speak(self, text, voice="", speed=1):
+        if not isinstance(text, str) or not text.strip():
+            raise CapabilityError(Code.INVALID_ARGUMENT, "Nonempty text required")
+        speed = positive(speed, "speed")
+        if not .5 <= speed <= 2 or len(text) > 2000:
+            raise CapabilityError(Code.OUT_OF_RANGE, "Speed must be .5..2 and text <=2000 chars")
+        voice = voice or self.config.voice
+        if voice != self.config.voice:
+            raise CapabilityError(Code.UNSUPPORTED, "Only configured Chinese voice is supported")
+        with self._guard:
+            self._require_ready()
+            if self._tts is None:
+                raise CapabilityError(Code.UNSUPPORTED, "TTS is disabled in this deployment")
+            if self._task and not self._task.done:
+                raise CapabilityError(Code.BUSY, "Voice playback already active")
+            task = self._task = Task()
+            self._speaking = True
+            self._flush()
+            deadline = time.monotonic() + self.config.max_speak_seconds
+
+        def run(task):
+            def interrupted():
+                return task.cancelled.is_set() or time.monotonic() >= deadline or self._stop.is_set()
+            try:
+                for part in segments(normalize(text)):
+                    if interrupted():
+                        break
+                    task.feedback = "SYNTHESIZING"
+                    audio, rate = self._tts.synthesize(part, voice)
+                    if interrupted():
+                        break
+                    task.feedback = "PLAYING"
+                    self._audio.play(audio, rate, speed, interrupted)
+                if task.cancelled.is_set() or self._stop.is_set():
+                    return Result(Code.CANCELLED, "Playback cancelled")
+                if time.monotonic() >= deadline:
+                    return Result(Code.TIMEOUT, "Playback deadline exceeded")
+                return Result()
+            finally:
+                with self._guard:
+                    self._speaking = False
+                    self._flush()
+        return task.launch(run)
+
+    def get_status(self):
+        with self._guard:
+            asr_state = "DISABLED" if not self._enabled else "ERROR" if self.state != "READY" else "SUPPRESSED" if self._speaking else "RECOGNIZING" if self._recognizing else "LISTENING"
+            return dict(asr_state=asr_state, speak_state=(self._task.feedback or "SYNTHESIZING") if self._speaking else "IDLE",
+                        lifecycle=self.state, last_error=self.last_error,
+                        last_audio_age=time.monotonic() - self._last_audio if self._last_audio else None,
+                        dropped_blocks=self._dropped, input_status=self._input_status)
+
+    def get_capabilities(self):
+        return dict(languages=["zh"], voices=[self.config.voice] if self.config.enable_tts else [], min_speed=.5, max_speed=2.,
+                    asr_backend="paraformer", tts_backend="easy_tts_server", streaming_asr=False)
+
+    def close(self):
+        with self._guard:
+            self.state = "STOPPING"
+            self._flush(); self._stop.set()
+            task = self._task
+            if task and not task.done:
+                task.cancel()
+        if task and not task.done:
+            task.wait(5)  # In-flight native synthesis cannot be forcibly killed safely.
+        if self._thread:
+            self._thread.join(5)
+            if self._thread.is_alive():
+                self.state = "ERROR"
+                raise CapabilityError(Code.TIMEOUT, "ASR worker still running; audio resource retained")
+        for backend in (self._audio, self._tts, self._vad, self._asr):
+            if backend is not None:
+                backend.close()
+        self._events.close()
+        self._audio = self._tts = self._vad = self._asr = None
+        self.state = "STOPPED"
+
+    stop = close

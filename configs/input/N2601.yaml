@@ -1,0 +1,25 @@
+backend: evdev
+
+# 默认自动枚举所有键盘，不绑定厂商、型号、设备名称或 event 编号。
+# 只有需要固定到某一只专用键盘时才填写 path/名称/VID/PID。
+device:
+  path: null
+  name_contains: null
+  vendor_id: null
+  product_id: null
+  keyboard_only: true
+
+# 机器人专用按键设备可改为 true；普通维护键盘建议保持 false。
+grab_device: false
+debounce_ms: 80
+long_press_ms: 1500
+ignore_key_repeat: true
+reconnect_interval: 2
+
+# 这里只定义物理输入名称，不绑定“中断”“确认”等场景动作。
+controls:
+  KEY_ENTER: enter
+  KEY_KPENTER: keypad_enter
+  KEY_SPACE: space
+  KEY_ESC: escape
+  KEY_I: i

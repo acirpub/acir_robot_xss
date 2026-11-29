@@ -1,0 +1,13 @@
+name: N2601
+series: N
+description: 深度相机、双自由度左右手臂的常规配置
+capabilities:
+  camera_type: depth
+  rgb_camera_device: 4
+  left_arm_dof: 2
+  right_arm_dof: 2
+configs:
+  camera: ../camera/N2601.yaml
+  input: ../input/N2601.yaml
+  motion: ../motion/N2601.yaml
+  screen: ../screen/config.yaml

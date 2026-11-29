@@ -1,0 +1,600 @@
+Source snapshot from robot120 installed easy-tts-server 0.1.0. Source unchanged; dependency metadata limited to runtime imports. Not an upstream release. Redistribution license requires confirmation.
+Metadata-Version: 2.4
+Name: easy-tts-server
+Version: 0.1.0
+Summary: A simple and efficient text-to-speech server with streaming capabilities, supporting both English and Chinese languages
+Requires-Python: >=3.10
+Description-Content-Type: text/markdown
+Requires-Dist: ipywidgets>=8.1.7
+Requires-Dist: jupyterlab>=4.4.3
+Requires-Dist: kokoro>=0.9.4
+Requires-Dist: misaki[zh]>=0.9.4
+Requires-Dist: pip>=25.1.1
+Requires-Dist: sounddevice>=0.5.2
+Requires-Dist: soundfile>=0.13.1
+Requires-Dist: spacy>=3.7.0
+Requires-Dist: lingua-language-detector>=2.0.0
+Requires-Dist: pytest>=8.0.0
+Requires-Dist: openai>=1.84.0
+Requires-Dist: python-dotenv>=1.1.0
+Requires-Dist: markdown>=3.8
+Requires-Dist: beautifulsoup4>=4.13.4
+Description: =?utf-8?q?=23_Easy_TTS_Server?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=5B!=5BTest_Suite=5D=28https=3A//github=2Ecom/3rd-Musketeer/easy-tts-server/workflows/Test=2520Suite/badge=2Esvg=29=5D=28https=3A//github=2Ecom/3rd-Musketeer/easy-tts-server/actions=29?=
+ =?utf-8?q?_=5B!=5BPython_3=2E10+=5D=28https=3A//img=2Eshields=2Eio/badge/python-3=2E10+-blue=2Esvg=29=5D=28https=3A//www=2Epython=2Eorg/downloads/=29?=
+ =?utf-8?q?_=5B!=5BLicense=3A_MIT=5D=28https=3A//img=2Eshields=2Eio/badge/License-MIT-yellow=2Esvg=29=5D=28https=3A//opensource=2Eorg/licenses/MIT=29?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_A_simple_and_efficient_text-to-speech_server_with_streaming_capabilities=2C_supporting_both_English_and_Chinese_languages=2E?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIOKcqCBGZWF0dXJlcw==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_-_**Multi-language_Support**=3A_English_and_Chinese_TTS_with_high-quality_voices?=
+ =?utf-8?q?_-_**Streaming_Synthesis**=3A_Real-time_audio_generation_for_live_applications?=
+ =?utf-8?q?_-_**Smart_Text_Processing**=3A_Intelligent_text_segmentation_and_normalization?=
+ =?utf-8?q?_-_**Background_Processing**=3A_Non-blocking_synthesis_with_threading?=
+ =?utf-8?q?_-_**Markdown_Support**=3A_Automatic_markdown_cleanup_for_clean_TTS_output?=
+ =?utf-8?q?_-_**Token-based_Streaming**=3A_Feed_tokens_incrementally_for_LLM_integration?=
+ =?utf-8?q?_-_**Voice_Selection**=3A_Multiple_voice_options_for_each_language?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIPCfmoAgUXVpY2sgU3RhcnQ=?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_Installation?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_Install_directly_from_GitHub_=28recommended=29=3A?=
+ =?utf-8?q?_?=
+ =?utf-8?b?IGBgYGJhc2g=?=
+ =?utf-8?q?_=23_Using_pip?=
+ =?utf-8?q?_pip_install_git+https=3A//github=2Ecom/3rd-Musketeer/easy-tts-server=2Egit?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Or_using_uv_=28recommended_for_faster_installs=29?=
+ =?utf-8?q?_uv_add_git+https=3A//github=2Ecom/3rd-Musketeer/easy-tts-server=2Egit?=
+ =?utf-8?b?IGBgYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_Alternatively=2C_for_development_or_if_you_want_to_modify_the_code=3A?=
+ =?utf-8?q?_?=
+ =?utf-8?b?IGBgYGJhc2g=?=
+ =?utf-8?q?_=23_Clone_the_repository?=
+ =?utf-8?q?_git_clone_https=3A//github=2Ecom/3rd-Musketeer/easy-tts-server=2Egit?=
+ =?utf-8?q?_cd_easy-tts-server?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Install_using_uv_=28recommended=29?=
+ =?utf-8?q?_uv_sync?=
+ =?utf-8?q?_uv_pip_install_-e_=2E?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Or_using_pip?=
+ =?utf-8?q?_pip_install_-e_=2E?=
+ =?utf-8?b?IGBgYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_Dependencies?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_The_package_requires_spaCy_language_models=3A?=
+ =?utf-8?q?_?=
+ =?utf-8?b?IGBgYGJhc2g=?=
+ =?utf-8?q?_=23_Download_required_spaCy_models?=
+ =?utf-8?q?_python_-m_spacy_download_en=5Fcore=5Fweb=5Fsm?=
+ =?utf-8?q?_python_-m_spacy_download_zh=5Fcore=5Fweb=5Fsm?=
+ =?utf-8?b?IGBgYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_Basic_Usage?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=60=60=60python?=
+ =?utf-8?q?_from_easy=5Ftts=5Fserver_import_create=5Ftts=5Fengine?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Create_TTS_engine?=
+ =?utf-8?q?_tts_=3D_create=5Ftts=5Fengine=28=29?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Simple_text-to-speech?=
+ =?utf-8?b?IGF1ZGlvID0gdHRzLnR0cygiSGVsbG8sIHdvcmxkISIsIGxhbmd1YWdlPSJlbiIp?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_With_voice_selection?=
+ =?utf-8?b?IGF1ZGlvID0gdHRzLnR0cygiSGVsbG8sIHdvcmxkISIsIGxhbmd1YWdlPSJlbiIsIHZvaWNlPSJhZl9tYXBsZSIp?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Chinese_TTS?=
+ =?utf-8?b?IGF1ZGlvID0gdHRzLnR0cygi5L2g5aW977yM5LiW55WM77yBIiwgbGFuZ3VhZ2U9InpoIiwgdm9pY2U9InpmXzAwMSIp?=
+ =?utf-8?b?IGBgYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIPCfk5YgQVBJIERvY3VtZW50YXRpb24=?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_TTSEngine?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_The_main_TTS_engine_class_providing_synthesis_capabilities=2E?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIyMgTWV0aG9kcw==?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIyMjIGB0dHModGV4dDogc3RyLCBsYW5ndWFnZTogc3RyLCB2b2ljZTogc3RyID0gTm9uZSkgLT4gbnAubmRhcnJheWA=?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_Synthesize_entire_text_to_audio=2E?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_**Parameters=3A**?=
+ =?utf-8?q?_-_=60text=60=3A_Input_text_to_synthesize?=
+ =?utf-8?b?IC0gYGxhbmd1YWdlYDogTGFuZ3VhZ2UgY29kZSAoYCdlbidgIG9yIGAnemgnYCk=?=
+ =?utf-8?q?_-_=60voice=60=3A_Voice_name_=28optional=2C_uses_default_if_not_specified=29?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_**Returns=3A**_Audio_as_numpy_array?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIyMjIGB0dHNfc3RyZWFtKHRleHQ6IHN0ciwgbGFuZ3VhZ2U6IHN0ciwgdm9pY2U6IHN0ciA9IE5vbmUpIC0+IEdlbmVyYXRvcltucC5uZGFycmF5LCBOb25lLCBOb25lXWA=?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_Stream_audio_synthesis_with_background_processing=2E?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_**Parameters=3A**?=
+ =?utf-8?q?_-_=60text=60=3A_Input_text_to_synthesize?=
+ =?utf-8?b?IC0gYGxhbmd1YWdlYDogTGFuZ3VhZ2UgY29kZSAoYCdlbidgIG9yIGAnemgnYCk=?=
+ =?utf-8?q?_-_=60voice=60=3A_Voice_name_=28optional=29?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_**Yields=3A**_Audio_chunks_as_numpy_arrays?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIyMjIGBmZWVkX2luKHRva2VuOiBzdHIsIGxhbmd1YWdlOiBzdHIpYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_Feed_tokens_for_streaming_synthesis_=28useful_for_LLM_integration=29=2E?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_**Parameters=3A**?=
+ =?utf-8?q?_-_=60token=60=3A_Text_token_to_process?=
+ =?utf-8?b?IC0gYGxhbmd1YWdlYDogTGFuZ3VhZ2UgY29kZSAoYCdlbidgIG9yIGAnemgnYCk=?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIyMjIGBmZWVkX291dCgpIC0+IEdlbmVyYXRvcltucC5uZGFycmF5LCBOb25lLCBOb25lXWA=?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_Stream_audio_segments_as_they_become_available=2E?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_**Yields=3A**_Audio_chunks_as_numpy_arrays?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIyMjIGBmbHVzaCgpYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_Process_any_remaining_content_in_buffer_and_complete_synthesis=2E?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIyMjIGByZXNldCgpYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_Reset_all_TTS_operations_and_cancel_ongoing_synthesis=2E?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23=23_Properties?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_-_=60sample=5Frate=60=3A_Audio_sample_rate_=2824000_Hz=29?=
+ =?utf-8?b?IC0gQXZhaWxhYmxlIGxhbmd1YWdlczogYFsnZW4nLCAnemgnXWA=?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_Available_Voices?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23=23_English_Voices?=
+ =?utf-8?q?_-_=60af=5Fmaple=60_=28default=29_-_American_Female?=
+ =?utf-8?q?_-_=60af=5Fsol=60_-_American_Female__?=
+ =?utf-8?q?_-_=60bf=5Fvale=60_-_British_Female?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23=23_Chinese_Voices?=
+ =?utf-8?q?_-_=60zf=5F001=60_=28default=29_-_Chinese_Female?=
+ =?utf-8?q?_-_=60zm=5F010=60_-_Chinese_Male?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIPCfkqEgVXNhZ2UgRXhhbXBsZXM=?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_Basic_Text-to-Speech?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=60=60=60python?=
+ =?utf-8?q?_from_easy=5Ftts=5Fserver_import_create=5Ftts=5Fengine?=
+ =?utf-8?q?_import_soundfile_as_sf?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Initialize_engine?=
+ =?utf-8?q?_tts_=3D_create=5Ftts=5Fengine=28=29?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Generate_English_speech?=
+ =?utf-8?q?_audio_=3D_tts=2Etts=28=22Welcome_to_Easy_TTS_Server!=22=2C_language=3D=22en=22=29?=
+ =?utf-8?b?IHNmLndyaXRlKCJvdXRwdXQud2F2IiwgYXVkaW8sIHR0cy5zYW1wbGVfcmF0ZSk=?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Generate_Chinese_speech?=
+ =?utf-8?b?IGF1ZGlvID0gdHRzLnR0cygi5qyi6L+O5L2/55So566A5piT6K+t6Z+z5ZCI5oiQ5pyN5Yqh5Zmo77yBIiwgbGFuZ3VhZ2U9InpoIik=?=
+ =?utf-8?b?IHNmLndyaXRlKCJvdXRwdXRfemgud2F2IiwgYXVkaW8sIHR0cy5zYW1wbGVfcmF0ZSk=?=
+ =?utf-8?b?IGBgYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_Streaming_Synthesis?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=60=60=60python?=
+ =?utf-8?q?_import_sounddevice_as_sd?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Stream_audio_in_real-time?=
+ =?utf-8?q?_def_play=5Fstream=28text=2C_language=29=3A?=
+ =?utf-8?q?_for_audio=5Fchunk_in_tts=2Etts=5Fstream=28text=2C_language=29=3A?=
+ =?utf-8?q?_sd=2Eplay=28audio=5Fchunk=2C_tts=2Esample=5Frate=29?=
+ =?utf-8?q?_sd=2Ewait=28=29?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_play=5Fstream=28=22This_is_streaming_text-to-speech_synthesis=2E=22=2C_=22en=22=29?=
+ =?utf-8?b?IGBgYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_LLM_Integration_with_Token_Feeding?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=60=60=60python?=
+ =?utf-8?q?_=23_Simulate_streaming_from_an_LLM?=
+ =?utf-8?b?IGRlZiBzaW11bGF0ZV9sbG1fc3RyZWFtKCk6?=
+ =?utf-8?b?IHRva2VucyA9IFsiSGVsbG8iLCAiIHRoZXJlIiwgIiEiLCAiIEhvdyIsICIgYXJlIiwgIiB5b3UiLCAiIHRvZGF5IiwgIj8iXQ==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_for_token_in_tokens=3A?=
+ =?utf-8?b?IHR0cy5mZWVkX2luKHRva2VuLCBsYW5ndWFnZT0iZW4iKQ==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Get_available_audio?=
+ =?utf-8?q?_for_audio=5Fchunk_in_tts=2Efeed=5Fout=28=29=3A?=
+ =?utf-8?q?_sd=2Eplay=28audio=5Fchunk=2C_tts=2Esample=5Frate=29?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Complete_the_synthesis?=
+ =?utf-8?b?IHR0cy5mbHVzaCgp?=
+ =?utf-8?q?_for_audio=5Fchunk_in_tts=2Efeed=5Fout=28=29=3A?=
+ =?utf-8?q?_sd=2Eplay=28audio=5Fchunk=2C_tts=2Esample=5Frate=29?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_simulate=5Fllm=5Fstream=28=29?=
+ =?utf-8?b?IGBgYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_Text_Segmentation?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=60=60=60python?=
+ =?utf-8?q?_from_easy=5Ftts=5Fserver_import_segment=5Ftext?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Intelligent_text_segmentation?=
+ =?utf-8?q?_text_=3D_=22Hello_world=2E_This_is_a_test=2E_How_are_you=3F=22?=
+ =?utf-8?b?IHNlZ21lbnRzID0gc2VnbWVudF90ZXh0KHRleHQsIGxhbmd1YWdlPSJlbiIsIG1pbl90b2tlbnM9NSk=?=
+ =?utf-8?q?_print=28segments=29?=
+ =?utf-8?b?ICMgT3V0cHV0OiBbJ0hlbGxvIHdvcmxkLiBUaGlzIGlzIGEgdGVzdC4nLCAnSG93IGFyZSB5b3U/J10=?=
+ =?utf-8?b?IGBgYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_Voice_Selection?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=60=60=60python?=
+ =?utf-8?q?_=23_List_available_voices?=
+ =?utf-8?b?IHByaW50KCJFbmdsaXNoIHZvaWNlczoiLCB0dHMuZ2V0X3ZvaWNlcygiZW4iKSk=?=
+ =?utf-8?b?IHByaW50KCJDaGluZXNlIHZvaWNlczoiLCB0dHMuZ2V0X3ZvaWNlcygiemgiKSk=?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Use_different_voices?=
+ =?utf-8?b?IGF1ZGlvMSA9IHR0cy50dHMoIkhlbGxvISIsIGxhbmd1YWdlPSJlbiIsIHZvaWNlPSJhZl9tYXBsZSIp?=
+ =?utf-8?b?IGF1ZGlvMiA9IHR0cy50dHMoIkhlbGxvISIsIGxhbmd1YWdlPSJlbiIsIHZvaWNlPSJiZl92YWxlIik=?=
+ =?utf-8?b?IGBgYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIPCfj5fvuI8gQXJjaGl0ZWN0dXJl?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_Core_Components?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_-_**TTSEngine**=3A_Main_API_interface?=
+ =?utf-8?q?_-_**SynthesisCore**=3A_Low-level_model_operations_using_Kokoro_TTS?=
+ =?utf-8?q?_-_**TaskManager**=3A_Background_threading_and_task_queue_management?=
+ =?utf-8?q?_-_**StreamingBuffer**=3A_Token-based_streaming_and_dynamic_segmentation?=
+ =?utf-8?q?_-_**TextSegmenter**=3A_Intelligent_text_segmentation_using_spaCy?=
+ =?utf-8?q?_-_**Utils**=3A_Text_normalization_and_preprocessing?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_Threading_Model?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_The_engine_uses_background_threading_for_non-blocking_synthesis=3A?=
+ =?utf-8?q?_-_Main_thread_handles_API_calls?=
+ =?utf-8?q?_-_Worker_thread_processes_synthesis_tasks?=
+ =?utf-8?q?_-_Audio_is_streamed_as_it_becomes_available?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIPCflKcgQ29uZmlndXJhdGlvbg==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_Model_Selection?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_By_default=2C_the_engine_uses_=60hexgrad/Kokoro-82M-v1=2E1-zh=60=2E_You_can_specify_a_different_model=3A?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=60=60=60python?=
+ =?utf-8?q?_from_easy=5Ftts=5Fserver_import_TTSEngine?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23_Use_a_different_model?=
+ =?utf-8?q?_tts_=3D_TTSEngine=28repo=5Fid=3D=22your-custom-model=22=29?=
+ =?utf-8?b?IGBgYA==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_=23=23=23_Text_Processing?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_The_engine_automatically=3A?=
+ =?utf-8?q?_-_Normalizes_Unicode_text?=
+ =?utf-8?q?_-_Removes_markdown_formatting?=
+ =?utf-8?q?_-_Segments_text_intelligently?=
+ =?utf-8?q?_-_Handles_mixed_Chinese-English_text?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIPCfk4sgUmVxdWlyZW1lbnRz?=
+ =?utf-8?q?_?=
+ =?utf-8?b?IC0gUHl0aG9uIOKJpSAzLjEw?=
+ =?utf-8?q?_-_PyTorch_=28CPU_or_CUDA=29?=
+ =?utf-8?q?_-_spaCy_with_language_models?=
+ =?utf-8?q?_-_Kokoro_TTS?=
+ =?utf-8?q?_-_NumPy?=
+ =?utf-8?q?_-_SoundFile_=28for_audio_I/O=29?=
+ =?utf-8?q?_-_SoundDevice_=28for_audio_playback=29?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIPCfpJ0gQ29udHJpYnV0aW5n?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_Contributions_are_welcome!_Please_feel_free_to_submit_pull_requests_or_open_issues=2E?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIPCfk4QgTGljZW5zZQ==?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_This_project_is_open_source=2E_Please_check_the_license_file_for_details=2E?=
+ =?utf-8?q?_?=
+ =?utf-8?b?ICMjIPCfmY8gQWNrbm93bGVkZ21lbnRz?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_-_Built_on_=5BKokoro_TTS=5D=28https=3A//huggingface=2Eco/hexgrad/Kokoro-82M-v1=2E1-zh=29_for_high-quality_synthesis?=
+ =?utf-8?q?_-_Uses_=5BspaCy=5D=28https=3A//spacy=2Eio/=29_for_intelligent_text_processing?=
+ =?utf-8?q?_-_Inspired_by_the_need_for_simple=2C_efficient_TTS_solutions?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_---?=
+ =?utf-8?q?_?=
+ =?utf-8?q?_**Easy_TTS_Server**_-_Making_text-to-speech_simple_and_efficient!_=F0=9F=8E=B5?=
+
+# Easy TTS Server
+
+[![Test Suite](https://github.com/3rd-Musketeer/easy-tts-server/workflows/Test%20Suite/badge.svg)](https://github.com/3rd-Musketeer/easy-tts-server/actions)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+A simple and efficient text-to-speech server with streaming capabilities, supporting both English and Chinese languages.
+
+## ✨ Features
+
+- **Multi-language Support**: English and Chinese TTS with high-quality voices
+- **Streaming Synthesis**: Real-time audio generation for live applications
+- **Smart Text Processing**: Intelligent text segmentation and normalization
+- **Background Processing**: Non-blocking synthesis with threading
+- **Markdown Support**: Automatic markdown cleanup for clean TTS output
+- **Token-based Streaming**: Feed tokens incrementally for LLM integration
+- **Voice Selection**: Multiple voice options for each language
+
+## 🚀 Quick Start
+
+### Installation
+
+Install directly from GitHub (recommended):
+
+```bash
+# Using pip
+pip install git+https://github.com/3rd-Musketeer/easy-tts-server.git
+
+# Or using uv (recommended for faster installs)
+uv add git+https://github.com/3rd-Musketeer/easy-tts-server.git
+```
+
+Alternatively, for development or if you want to modify the code:
+
+```bash
+# Clone the repository
+git clone https://github.com/3rd-Musketeer/easy-tts-server.git
+cd easy-tts-server
+
+# Install using uv (recommended)
+uv sync
+uv pip install -e .
+
+# Or using pip
+pip install -e .
+```
+
+### Dependencies
+
+The package requires spaCy language models:
+
+```bash
+# Download required spaCy models
+python -m spacy download en_core_web_sm
+python -m spacy download zh_core_web_sm
+```
+
+### Basic Usage
+
+```python
+from easy_tts_server import create_tts_engine
+
+# Create TTS engine
+tts = create_tts_engine()
+
+# Simple text-to-speech
+audio = tts.tts("Hello, world!", language="en")
+
+# With voice selection
+audio = tts.tts("Hello, world!", language="en", voice="af_maple")
+
+# Chinese TTS
+audio = tts.tts("你好，世界！", language="zh", voice="zf_001")
+```
+
+## 📖 API Documentation
+
+### TTSEngine
+
+The main TTS engine class providing synthesis capabilities.
+
+#### Methods
+
+##### `tts(text: str, language: str, voice: str = None) -> np.ndarray`
+
+Synthesize entire text to audio.
+
+**Parameters:**
+- `text`: Input text to synthesize
+- `language`: Language code (`'en'` or `'zh'`)
+- `voice`: Voice name (optional, uses default if not specified)
+
+**Returns:** Audio as numpy array
+
+##### `tts_stream(text: str, language: str, voice: str = None) -> Generator[np.ndarray, None, None]`
+
+Stream audio synthesis with background processing.
+
+**Parameters:**
+- `text`: Input text to synthesize
+- `language`: Language code (`'en'` or `'zh'`)
+- `voice`: Voice name (optional)
+
+**Yields:** Audio chunks as numpy arrays
+
+##### `feed_in(token: str, language: str)`
+
+Feed tokens for streaming synthesis (useful for LLM integration).
+
+**Parameters:**
+- `token`: Text token to process
+- `language`: Language code (`'en'` or `'zh'`)
+
+##### `feed_out() -> Generator[np.ndarray, None, None]`
+
+Stream audio segments as they become available.
+
+**Yields:** Audio chunks as numpy arrays
+
+##### `flush()`
+
+Process any remaining content in buffer and complete synthesis.
+
+##### `reset()`
+
+Reset all TTS operations and cancel ongoing synthesis.
+
+#### Properties
+
+- `sample_rate`: Audio sample rate (24000 Hz)
+- Available languages: `['en', 'zh']`
+
+### Available Voices
+
+#### English Voices
+- `af_maple` (default) - American Female
+- `af_sol` - American Female  
+- `bf_vale` - British Female
+
+#### Chinese Voices
+- `zf_001` (default) - Chinese Female
+- `zm_010` - Chinese Male
+
+## 💡 Usage Examples
+
+### Basic Text-to-Speech
+
+```python
+from easy_tts_server import create_tts_engine
+import soundfile as sf
+
+# Initialize engine
+tts = create_tts_engine()
+
+# Generate English speech
+audio = tts.tts("Welcome to Easy TTS Server!", language="en")
+sf.write("output.wav", audio, tts.sample_rate)
+
+# Generate Chinese speech
+audio = tts.tts("欢迎使用简易语音合成服务器！", language="zh")
+sf.write("output_zh.wav", audio, tts.sample_rate)
+```
+
+### Streaming Synthesis
+
+```python
+import sounddevice as sd
+
+# Stream audio in real-time
+def play_stream(text, language):
+    for audio_chunk in tts.tts_stream(text, language):
+        sd.play(audio_chunk, tts.sample_rate)
+        sd.wait()
+
+play_stream("This is streaming text-to-speech synthesis.", "en")
+```
+
+### LLM Integration with Token Feeding
+
+```python
+# Simulate streaming from an LLM
+def simulate_llm_stream():
+    tokens = ["Hello", " there", "!", " How", " are", " you", " today", "?"]
+    
+    for token in tokens:
+        tts.feed_in(token, language="en")
+        
+        # Get available audio
+        for audio_chunk in tts.feed_out():
+            sd.play(audio_chunk, tts.sample_rate)
+    
+    # Complete the synthesis
+    tts.flush()
+    for audio_chunk in tts.feed_out():
+        sd.play(audio_chunk, tts.sample_rate)
+
+simulate_llm_stream()
+```
+
+### Text Segmentation
+
+```python
+from easy_tts_server import segment_text
+
+# Intelligent text segmentation
+text = "Hello world. This is a test. How are you?"
+segments = segment_text(text, language="en", min_tokens=5)
+print(segments)
+# Output: ['Hello world. This is a test.', 'How are you?']
+```
+
+### Voice Selection
+
+```python
+# List available voices
+print("English voices:", tts.get_voices("en"))
+print("Chinese voices:", tts.get_voices("zh"))
+
+# Use different voices
+audio1 = tts.tts("Hello!", language="en", voice="af_maple")
+audio2 = tts.tts("Hello!", language="en", voice="bf_vale")
+```
+
+## 🏗️ Architecture
+
+### Core Components
+
+- **TTSEngine**: Main API interface
+- **SynthesisCore**: Low-level model operations using Kokoro TTS
+- **TaskManager**: Background threading and task queue management
+- **StreamingBuffer**: Token-based streaming and dynamic segmentation
+- **TextSegmenter**: Intelligent text segmentation using spaCy
+- **Utils**: Text normalization and preprocessing
+
+### Threading Model
+
+The engine uses background threading for non-blocking synthesis:
+- Main thread handles API calls
+- Worker thread processes synthesis tasks
+- Audio is streamed as it becomes available
+
+## 🔧 Configuration
+
+### Model Selection
+
+By default, the engine uses `hexgrad/Kokoro-82M-v1.1-zh`. You can specify a different model:
+
+```python
+from easy_tts_server import TTSEngine
+
+# Use a different model
+tts = TTSEngine(repo_id="your-custom-model")
+```
+
+### Text Processing
+
+The engine automatically:
+- Normalizes Unicode text
+- Removes markdown formatting
+- Segments text intelligently
+- Handles mixed Chinese-English text
+
+## 📋 Requirements
+
+- Python ≥ 3.10
+- PyTorch (CPU or CUDA)
+- spaCy with language models
+- Kokoro TTS
+- NumPy
+- SoundFile (for audio I/O)
+- SoundDevice (for audio playback)
+
+## 🤝 Contributing
+
+Contributions are welcome! Please feel free to submit pull requests or open issues.
+
+## 📄 License
+
+This project is open source. Please check the license file for details.
+
+## 🙏 Acknowledgments
+
+- Built on [Kokoro TTS](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) for high-quality synthesis
+- Uses [spaCy](https://spacy.io/) for intelligent text processing
+- Inspired by the need for simple, efficient TTS solutions
+
+---
+
+**Easy TTS Server** - Making text-to-speech simple and efficient! 🎵

@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "acir-robot-xss-capabilities"
+version = "0.1.0"
+description = "Native, ROS-independent robot capabilities"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "PyYAML>=6"]
+
+[project.optional-dependencies]
+camera = ["opencv-python>=4.8"]
+screen = ["opencv-python>=4.8", "Pillow>=10"]
+motion = ["pyserial>=3.5"]
+input = ["evdev>=1.6; platform_system == 'Linux'"]
+voice = ["sounddevice>=0.4", "funasr>=1.2", "silero-vad"]
+
+[tool.setuptools]
+package-dir = {"acir_robot_xss" = "src"}
+packages = ["acir_robot_xss", "acir_robot_xss.capabilities", "acir_robot_xss.capabilities.camera", "acir_robot_xss.capabilities.input", "acir_robot_xss.capabilities.input.sources", "acir_robot_xss.capabilities.motion", "acir_robot_xss.capabilities.screen", "acir_robot_xss.capabilities.voice", "acir_robot_xss.capabilities.voice.asr", "acir_robot_xss.capabilities.voice.tts", "acir_robot_xss.capabilities.voice.vad", "acir_robot_xss.capabilities.drivers", "acir_robot_xss.capabilities.drivers.servo"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+"acir_robot_xss" = ["models_manifest.json"]
+"acir_robot_xss.capabilities" = ["**/*.yaml", "**/*.json", "**/*.txt", "**/*.md", "**/assets/*", "**/models/**/*"]
+
+[tool.setuptools.data-files]
+"share/acir_robot_xss/configs" = ["configs/robot.yaml"]
+"share/acir_robot_xss/configs/profiles" = ["configs/profiles/N2601.yaml", "configs/profiles/M2601.yaml"]
+"share/acir_robot_xss/configs/camera" = ["configs/camera/N2601.yaml", "configs/camera/M2601.yaml"]
+"share/acir_robot_xss/configs/input" = ["configs/input/N2601.yaml", "configs/input/M2601.yaml"]
+"share/acir_robot_xss/configs/motion" = ["configs/motion/N2601.yaml", "configs/motion/M2601.yaml", "configs/motion/gestures.yaml"]
+"share/acir_robot_xss/configs/screen" = ["configs/screen/config.yaml", "configs/screen/catalog.yaml"]

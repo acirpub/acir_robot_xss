@@ -1,0 +1,35 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+test_results/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local secrets and machine-specific runtime settings.
+.env
+.env.*
+!.env.example
+runtime.env
+secrets.*
+configs/private/
+
+# Model weights are distributed separately and must not be committed to Git.
+**/models/
+*.pt
+*.pth
+*.onnx
+*.jit
+*.safetensors
+
+# Generated installation payloads and wheel artifacts.
+install/bundle/
+install/wheels/
+*.tar
+*.tar.gz
+*.zip

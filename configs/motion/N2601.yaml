@@ -1,0 +1,67 @@
+baudrate: 115200
+feedback_max_age: 1
+joints:
+- name: head_yaw
+  servo_id: 102
+  direction: 1
+  min_position_deg: -50
+  max_position_deg: 50
+  home_position_deg: 0
+  max_velocity_deg_s: 68.75
+  stop_mode: release
+  tolerance_deg: 1.5
+- name: head_pitch
+  servo_id: 104
+  direction: 1
+  min_position_deg: -35
+  max_position_deg: 28
+  home_position_deg: 0
+  max_velocity_deg_s: 85.94
+  stop_mode: hold
+  tolerance_deg: 1.5
+- name: left_arm_swing
+  servo_id: 103
+  direction: 1
+  min_position_deg: -30
+  max_position_deg: 150
+  home_position_deg: 0
+  max_velocity_deg_s: 171.89
+  stop_mode: release
+  tolerance_deg: 1.5
+- name: right_arm_swing
+  servo_id: 101
+  direction: -1
+  min_position_deg: -30
+  max_position_deg: 150
+  home_position_deg: 0
+  max_velocity_deg_s: 171.89
+  stop_mode: release
+  tolerance_deg: 1.5
+- name: left_arm_point
+  servo_id: 106
+  direction: -1
+  min_position_deg: 0
+  max_position_deg: 150
+  home_position_deg: 0
+  max_velocity_deg_s: 171.89
+  stop_mode: release
+  tolerance_deg: 1.5
+- name: right_arm_point
+  servo_id: 105
+  direction: 1
+  min_position_deg: 0
+  max_position_deg: 150
+  home_position_deg: 0
+  max_velocity_deg_s: 171.89
+  stop_mode: release
+  tolerance_deg: 1.5
+poll_interval: 0.1
+port: /dev/serial/by-id/usb-1a86_USB_Serial-if00-port0
+require_stop_ack: false
+# 到位容差只用于日志和提前完成判断；未进入容差不使应用失败。
+arrival_policy: warn
+usb_pid: 29987
+usb_vid: 6790
+settle_delta_deg: 0.2
+preflight_read_attempts: 3
+preflight_retry_delay: 0.03

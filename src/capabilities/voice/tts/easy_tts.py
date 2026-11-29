@@ -1,0 +1,110 @@
+"""Adapter for the exact backend used by the existing robot.
+
+The old code used create_tts_engine() with opaque package-managed weights.
+Do not pretend an unverified model_root is honored by that third-party package.
+"""
+import inspect
+import os
+from pathlib import Path
+import threading
+import numpy as np
+from ..._support import config_values, relative_path
+from ...types import CapabilityError, Code
+
+_factory_lock = threading.Lock()
+
+
+class EasyTTS:
+    def __init__(self, config):
+        base, data = config_values(config)
+        root = relative_path(base, data["model_root"])
+        if not data.get("verified_local_models"):
+            raise CapabilityError(Code.NOT_READY, "TTS weights/factory configuration have not been verified. See tts/models/zh/README.md")
+        if not root.is_dir() or not any(root.rglob("*.pt")) and not any(root.rglob("*.onnx")) and not any(root.rglob("*.safetensors")):
+            raise FileNotFoundError(f"No verified local TTS weights in {root}")
+        if data.get("local_chinese", False):
+            self.engine = _local_chinese(root, data)
+            self.sample_rate = self.engine.sample_rate
+            self.voice = data.get("voice", "zf_001")
+            return
+        from easy_tts_server import create_tts_engine
+        kwargs = data.get("factory_kwargs", {})
+        if not isinstance(kwargs, dict):
+            raise ValueError("factory_kwargs must be a mapping")
+        # Explicit ${MODEL_ROOT} expansion; only real supported factory parameters.
+        kwargs = {k: v.replace("${MODEL_ROOT}", str(root)) if isinstance(v, str) else v for k, v in kwargs.items()}
+        inspect.signature(create_tts_engine).bind(**kwargs)
+        with _factory_lock:
+            keys = ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "MODELSCOPE_OFFLINE")
+            previous = {k: os.environ.get(k) for k in keys}
+            try:
+                for key in keys:
+                    os.environ[key] = "1"
+                self.engine = create_tts_engine(**kwargs)
+            finally:
+                for key, value in previous.items():
+                    if value is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = value
+        self.sample_rate = next((int(getattr(self.engine, key)) for key in ("sample_rate", "sampling_rate", "sr")
+                                 if isinstance(getattr(self.engine, key, None), int) and getattr(self.engine, key) > 0),
+                                int(data.get("sample_rate", 24000)))
+        self.voice = data.get("voice", "zf_xiaoyi")
+
+    def synthesize(self, text, voice):
+        audio = np.asarray(self.engine.tts(text, language="zh", voice=voice), dtype=np.float32)
+        if audio.ndim not in (1, 2) or not audio.size or not np.isfinite(audio).all():
+            raise ValueError("TTS returned invalid audio")
+        return audio, self.sample_rate
+
+    def close(self):
+        self.engine = None
+
+
+def _local_chinese(root, data):
+    """Verified robot120 easy_tts_server 0.1.0 / Kokoro 0.9.4 Chinese core.
+
+    Reuse its audio cleanup, model, Chinese frontend and 1.1 synthesis speed;
+    avoid its factory's implicit HF downloads, English models and silent errors.
+    """
+    import json
+    import torch
+    from kokoro import KModel, KPipeline
+    from easy_tts_server.tts.synthesis_core import SynthesisCore
+    required = ("config.json", "kokoro-v1_1-zh.pth", "voices/zf_001.pt")
+    for name in required:
+        if not (root / name).is_file():
+            raise FileNotFoundError(f"Missing local Chinese TTS asset: {root / name}")
+    voice = data.get("voice", "zf_001")
+    if voice != "zf_001":
+        raise ValueError("Verified Chinese adapter exposes zf_001, not the old invalid zf_xiaoyi alias")
+
+    class LocalChinese(SynthesisCore):
+        def __init__(self):
+            self.repo_id = "hexgrad/Kokoro-82M-v1.1-zh"
+            requested = data.get("device", "auto")
+            self.device = ("cuda" if torch.cuda.is_available() else "cpu") if requested == "auto" else requested
+            self.sample_rate = 24000
+            self.speed = 1.1
+            self.voices = {"zh": [voice]}
+            self.default_voices = {"zh": voice}
+            config = json.loads((root / "config.json").read_text(encoding="utf-8"))
+            self.model = KModel(repo_id=self.repo_id, config=config, model=str(root / required[1])).to(self.device).eval()
+            pipeline = KPipeline(lang_code="z", repo_id=self.repo_id, model=self.model)
+            with (root / required[2]).open("rb") as stream:
+                pipeline.voices[voice] = torch.load(stream, weights_only=True, map_location="cpu")
+            self.pipelines = {"zh": pipeline}
+
+        def tts(self, text, language="zh", voice=voice):
+            if language != "zh" or voice not in self.voices["zh"]:
+                raise ValueError("Only verified Chinese synthesis is enabled")
+            # Unlike the old next(generator), consume every chunk of the phrase.
+            chunks = [self._clean_audio(item.audio) for item in self.pipelines["zh"](text, voice=voice, speed=self.speed)]
+            if not chunks:
+                raise RuntimeError("TTS generated no audio")
+            audio = np.concatenate(chunks).astype(np.float32, copy=False)
+            if not audio.size or not np.isfinite(audio).all() or np.max(np.abs(audio)) < 1e-6:
+                raise RuntimeError("TTS returned empty/silent/invalid audio")
+            return audio
+    return LocalChinese()

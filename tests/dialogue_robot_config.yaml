@@ -1,0 +1,44 @@
+llm:
+  # OpenAI-compatible API. The secret is read only from the environment.
+  base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+  model: qwen-plus
+  api_key_env: LLM_API_KEY
+  timeout_seconds: 30
+  network_retries: 2
+  retry_backoff_seconds: 0.5
+  temperature: 0.4
+  max_history_turns: 6
+  json_mode: true
+  # Optional additional private CA. Normal deployments merge Conda's CA bundle
+  # with Ubuntu's /etc/ssl/certs/ca-certificates.crt automatically.
+  ca_file: null
+
+capabilities:
+  voice_config: ../src/capabilities/voice/config.yaml
+  screen_config: ../configs/screen/config.yaml
+  motion_config: ../configs/motion/N2601.yaml
+  input_config: ../configs/input/N2601.yaml
+  enable_screen: true
+  enable_motion: true
+  enable_input: true
+  zero_on_start: true
+  zero_head_speed_deg: 85.94
+  zero_arm_speed_deg: 171.89
+
+dialogue:
+  robot_name: 小算算
+  welcome_text: 您好，我是小算算。现在可以和我对话，您也可以说退出测试来结束。
+  exit_phrases:
+    - 退出测试
+    - 结束对话
+    - 退出对话
+  reply_max_chars: 120
+  spoken_text_duration: 5
+  listening_text: 正在聆听
+  speaking_text: 正在说话
+  # Input只报告按键名称，具体动作由当前应用解释。
+  input_bindings:
+    enter: interrupt_and_listen
+    keypad_enter: interrupt_and_listen
+  log_file: ../test_results/dialogue_robot.jsonl
+

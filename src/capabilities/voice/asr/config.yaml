@@ -1,0 +1,4 @@
+model: models/paraformer
+vad_model: ../vad/models/fsmn
+hotwords: hotwords.txt
+device: auto

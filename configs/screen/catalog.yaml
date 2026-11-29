@@ -1,0 +1,13 @@
+expressions:
+  neutral: "@package/capabilities/screen/assets/neutral.mp4"
+  happy: "@package/capabilities/screen/assets/happy.mp4"
+  angry: "@package/capabilities/screen/assets/angry.mp4"
+  dizzy: "@package/capabilities/screen/assets/dizzy.mp4"
+  disgust: "@package/capabilities/screen/assets/disgust.mp4"
+  sad: "@package/capabilities/screen/assets/sad.mp4"
+  fear: "@package/capabilities/screen/assets/fear.mp4"
+  surprise: "@package/capabilities/screen/assets/surprise.mp4"
+  sleep: "@package/capabilities/screen/assets/sleep.mp4"
+  silent: "@package/capabilities/screen/assets/silent.mp4"
+  sympathy: "@package/capabilities/screen/assets/sympathy.mp4"
+icons: {}

@@ -1,0 +1,7 @@
+device: auto
+factory_kwargs: {}
+local_chinese: true
+model_root: models/zh
+sample_rate: 24000
+verified_local_models: true
+voice: zf_001

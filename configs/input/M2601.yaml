@@ -1,0 +1,22 @@
+backend: evdev
+
+# 默认枚举所有键盘，不绑定厂商、型号、名称或 event 编号。
+device:
+  path: null
+  name_contains: null
+  vendor_id: null
+  product_id: null
+  keyboard_only: true
+
+grab_device: false
+debounce_ms: 80
+long_press_ms: 1500
+ignore_key_repeat: true
+reconnect_interval: 2
+
+controls:
+  KEY_ENTER: enter
+  KEY_KPENTER: keypad_enter
+  KEY_SPACE: space
+  KEY_ESC: escape
+  KEY_I: i

@@ -1,0 +1,13 @@
+name: M2601
+series: M
+description: 普通高清摄像机、左右手臂各一个前后摆动自由度
+capabilities:
+  camera_type: standard
+  rgb_camera_device: 0
+  left_arm_dof: 1
+  right_arm_dof: 1
+configs:
+  camera: ../camera/M2601.yaml
+  input: ../input/M2601.yaml
+  motion: ../motion/M2601.yaml
+  screen: ../screen/config.yaml

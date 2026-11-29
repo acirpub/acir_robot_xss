@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "models": [
+    {
+      "id": "voice.asr.paraformer",
+      "capability": "voice",
+      "role": "asr",
+      "required": true,
+      "files": [
+        {
+          "path": "capabilities/voice/asr/models/paraformer/.mdl",
+          "size": 96,
+          "sha256": "76998fa1cf999bb6cf47b009e7957dc07c4d8af3801a5e42a4ffd59103a22957"
+        },
+        {
+          "path": "capabilities/voice/asr/models/paraformer/.msc",
+          "size": 760,
+          "sha256": "f320a2c40928bd596555c494a0b2ca5039b3402c40e309ec19a83a4d8a8102ee"
+        },
+        {
+          "path": "capabilities/voice/asr/models/paraformer/.mv",
+          "size": 36,
+          "sha256": "aff881663d6a28ceb058266b3a9e05c399fa81a887ee26e0a34df42894711514"
+        },
+        {
+          "path": "capabilities/voice/asr/models/paraformer/am.mvn",
+          "size": 11203,
+          "sha256": "29b3c740a2c0cfc6b308126d31d7f265fa2be74f3bb095cd2f143ea970896ae5"
+        },
+        {
+          "path": "capabilities/voice/asr/models/paraformer/config.yaml",
+          "size": 2532,
+          "sha256": "1d9057edeaba9e131cb98f26011606497cf3af187d8943525ddb5ee36c836b1b"
+        },
+        {
+          "path": "capabilities/voice/asr/models/paraformer/configuration.json",
+          "size": 475,
+          "sha256": "a473db9019718bccdfca39bc7e2f20b2a0a8e26c9fd9ddb135ddaa56ee46650c"
+        },
+        {
+          "path": "capabilities/voice/asr/models/paraformer/model.pt",
+          "size": 912662894,
+          "sha256": "2d448b72b2b5e5fdf9ba865ff54c8c207f5cf8fced742b0160ef505b026c44a7"
+        },
+        {
+          "path": "capabilities/voice/asr/models/paraformer/README.md",
+          "size": 22342,
+          "sha256": "8fc86e343aa95141d60dc1d8bd9a71c11d5c40fb07cfedd04c5a4639aebeff21"
+        },
+        {
+          "path": "capabilities/voice/asr/models/paraformer/seg_dict",
+          "size": 8287834,
+          "sha256": "59a2ef803a3f1648ad03a2e1480db1c1ee0c0d7dc4ef4dbd16cea33944329022"
+        },
+        {
+          "path": "capabilities/voice/asr/models/paraformer/tokens.json",
+          "size": 93676,
+          "sha256": "2b20c2b12572d682afff84ce1c8d560f67b8b32a4c1f21567411d141ed352127"
+        },
+        {
+          "path": "capabilities/voice/asr/models/paraformer/example/asr_example.wav",
+          "size": 144770,
+          "sha256": "2ffa478de2cd570dd54e8762008cd6bbde9871fd79757f1cdbbec7d6b7b49274"
+        },
+        {
+          "path": "capabilities/voice/asr/models/paraformer/example/hotword.txt",
+          "size": 7,
+          "sha256": "c16dbde81120bb4be3a3a0838ec692da0ab4f0b6503aea9348bf318186e5a452"
+        },
+        {
+          "path": "capabilities/voice/asr/models/paraformer/fig/struct.png",
+          "size": 49870,
+          "sha256": "bf0244c008d8e49e6c78f1d37820255d4b0690ef6aded9ddbc4afb3a12f0344b"
+        }
+      ]
+    },
+    {
+      "id": "voice.tts.zh",
+      "capability": "voice",
+      "role": "tts",
+      "required": true,
+      "files": [
+        {
+          "path": "capabilities/voice/tts/models/zh/config.json",
+          "size": 3228,
+          "sha256": "bc333efa5ce4ceff433c8c8e5d027a1eca0166001e4e4a62bea2d26ff7a46890"
+        },
+        {
+          "path": "capabilities/voice/tts/models/zh/kokoro-v1_1-zh.pth",
+          "size": 327247856,
+          "sha256": "b1d8410fa44dfb5c15471fd6c4225ea6b4e9ac7fa03c98e8bea47a9928476e2b"
+        },
+        {
+          "path": "capabilities/voice/tts/models/zh/README.md",
+          "size": 800,
+          "sha256": "ee28f00bfc4fedd2d39a59e1ed88c4f36cf3f36f18fcf95b903f0a4bc4dadd1c"
+        },
+        {
+          "path": "capabilities/voice/tts/models/zh/voices/zf_001.pt",
+          "size": 523331,
+          "sha256": "9bdc9a87e13e9bb1ea3e7803259c2ecbfebaeeb2ff80b5d0c76df1a464c1c962"
+        }
+      ]
+    },
+    {
+      "id": "voice.vad.fsmn",
+      "capability": "voice",
+      "role": "vad",
+      "required": true,
+      "files": [
+        {
+          "path": "capabilities/voice/vad/models/fsmn/.mdl",
+          "size": 67,
+          "sha256": "35198ab97c6bc86b2d7f1c5549573d7a3c1794cdce355d5f6609dff99121845f"
+        },
+        {
+          "path": "capabilities/voice/vad/models/fsmn/.msc",
+          "size": 497,
+          "sha256": "4dbdf52e8925fb444c93a326193740e94122db9faca64253b0bd5567f147a293"
+        },
+        {
+          "path": "capabilities/voice/vad/models/fsmn/.mv",
+          "size": 36,
+          "sha256": "7f66c8826d9ac09f08931324854a662cd769b92b7171b07a125aa9b493ab5c54"
+        },
+        {
+          "path": "capabilities/voice/vad/models/fsmn/am.mvn",
+          "size": 8040,
+          "sha256": "6820fef9687708c4fc3fab2530179c8fcea6262daa25514380056cd8f6eb1754"
+        },
+        {
+          "path": "capabilities/voice/vad/models/fsmn/config.yaml",
+          "size": 1215,
+          "sha256": "486861ca26ddb79081663b6179cb204c6bfae71c52f04aafc48a9e9d8dde1e93"
+        },
+        {
+          "path": "capabilities/voice/vad/models/fsmn/configuration.json",
+          "size": 365,
+          "sha256": "7bce8867e37d55c3dd8f672695ced18077a2be199ea529a5d432d5350fc0acba"
+        },
+        {
+          "path": "capabilities/voice/vad/models/fsmn/model.pt",
+          "size": 1721366,
+          "sha256": "b3be75be477f0780277f3bae0fe489f48718f585f3a6e45d7dd1fbb1a4255fc5"
+        },
+        {
+          "path": "capabilities/voice/vad/models/fsmn/README.md",
+          "size": 8653,
+          "sha256": "6fc838ef6b23aef579ac9001c3d098941ff1d37b800efc0bd25e455309edcb37"
+        },
+        {
+          "path": "capabilities/voice/vad/models/fsmn/example/vad_example.wav",
+          "size": 2261722,
+          "sha256": "a7431f0169ef76ef630c945a1d2c3675d8c8c2df2ae4a6b16f8a88ba1bccfbbb"
+        },
+        {
+          "path": "capabilities/voice/vad/models/fsmn/fig/struct.png",
+          "size": 27914,
+          "sha256": "c745bcc2fd4952fb1fe5a0f7f9fdabda510c3771e7a47dd22be605e26db4ee2c"
+        }
+      ]
+    },
+    {
+      "id": "voice.vad.silero",
+      "capability": "voice",
+      "role": "vad",
+      "required": true,
+      "files": [
+        {
+          "path": "capabilities/voice/vad/models/silero/LICENSE",
+          "size": 1075,
+          "sha256": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b"
+        },
+        {
+          "path": "capabilities/voice/vad/models/silero/silero_vad.jit",
+          "size": 2272526,
+          "sha256": "e1122837f4154c511485fe0b9c64455f7b929c96fbb8d79fbdb336383ebd3720"
+        }
+      ]
+    }
+  ]
+}

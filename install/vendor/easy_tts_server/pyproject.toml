@@ -1,0 +1,11 @@
+[build-system]
+requires=["setuptools>=68", "wheel"]
+build-backend="setuptools.build_meta"
+[project]
+name="easy-tts-server"
+version="0.1.0"
+description="Robot120 verified Easy TTS source snapshot for internal deployment"
+requires-python=">=3.10"
+dependencies=["numpy", "torch", "kokoro==0.9.4", "misaki[zh]==0.9.4", "spacy>=3.7", "markdown", "beautifulsoup4"]
+[tool.setuptools.packages.find]
+include=["easy_tts_server*"]

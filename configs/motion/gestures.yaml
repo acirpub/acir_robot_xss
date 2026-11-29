@@ -1,0 +1,40 @@
+nod_angle_deg: 10
+nod_speed_deg_s: 30
+nod_cooldown_seconds: 30
+nod_safety_margin_deg: 2
+nod_min_angle_deg: 0.5
+nod_direction: 1
+nod_outbound_pause_seconds: 0.3
+nod_end_pause_seconds: 0.5
+shake_angle_deg: 30
+shake_speed_deg_s: 68.75
+shake_cycles: 2
+head_turn_angle_deg: 15
+head_turn_speed_deg_s: 68.75
+# N2601 逻辑角度正方向为向右；其他安装方向可改为 -1。
+head_turn_right_direction: 1
+head_pitch_angle_deg: 15
+head_pitch_speed_deg_s: 85.94
+# 旧动作：先抬到90°，再在70°与110°之间摆动，最后回零。
+wave_center_deg: 90
+wave_amplitude_deg: 20
+wave_speed_deg_s: 171.89
+wave_cycles: 3
+# 旧脚本最常用的普通抬臂幅度为45°；指向动作默认向外90°。
+arm_motion_angle_deg: 45
+point_angle_deg: 90
+surprise_angle_deg: 40
+arm_speed_deg_s: 171.89
+arm_idle_return_seconds: 5
+surprise_pause_seconds: 0.6666666667
+# 旧代码俯仰上限为 1.5 rad/s；回零时 head_yaw 会由关节上限钳制为 68.75°/s。
+head_reset_speed_deg_s: 85.94
+arm_reset_speed_deg_s: 171.89
+home_acceptance_deg: 3
+home_retry_count: 1
+home_retry_pause_seconds: 0.15
+# 旧ROS动作入口固定以 speed=1.5 调用，0.3/speed = 0.2秒。
+pause_seconds: 0.2
+settle_extra_seconds: 0.6
+min_step_seconds: 2
+max_step_seconds: 3

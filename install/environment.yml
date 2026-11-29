@@ -1,0 +1,8 @@
+# Python bootstrap; install.sh installs the validated pip lock and local TTS wheel.
+name: acir_robot_xss
+channels:
+  - https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - pip
