@@ -1,4 +1,4 @@
-asr_config: asr/config.yaml
+asr_config: asr.yaml
 channel_index: 0
 channels: 1
 check_interval: 0.5
@@ -11,7 +11,18 @@ output_device: null
 pre_speech_seconds: 0.25
 sample_rate: 16000
 silence_seconds: 1
-tts_config: tts/config.yaml
-vad_config: vad/config.yaml
+tts_config: tts.yaml
+vad_config: vad.yaml
 voice: zf_001
+voices:
+  - zf_001
+  - zf_002
+  - zf_003
+  - zf_004
+  - zf_005
+  - zm_009
+  - zm_010
+  - zm_011
+  - zm_012
+  - zm_013
 window_seconds: 1

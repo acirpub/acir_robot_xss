@@ -1,0 +1,4 @@
+model: "@package/capabilities/voice/asr/models/paraformer"
+vad_model: "@package/capabilities/voice/vad/models/fsmn"
+hotwords: hotwords.txt
+device: auto

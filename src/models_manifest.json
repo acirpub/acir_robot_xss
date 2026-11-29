@@ -99,6 +99,51 @@
           "path": "capabilities/voice/tts/models/zh/voices/zf_001.pt",
           "size": 523331,
           "sha256": "9bdc9a87e13e9bb1ea3e7803259c2ecbfebaeeb2ff80b5d0c76df1a464c1c962"
+        },
+        {
+          "path": "capabilities/voice/tts/models/zh/voices/zf_002.pt",
+          "size": 523331,
+          "sha256": "2c8cf221ff2e0915fc807cac5f233f42798ee8e2bd58bc5ad0259fd95e405a26"
+        },
+        {
+          "path": "capabilities/voice/tts/models/zh/voices/zf_003.pt",
+          "size": 523331,
+          "sha256": "ac28a59eefaa7e37b2aabffc792d40081392aa89d679b579859debf5209441a1"
+        },
+        {
+          "path": "capabilities/voice/tts/models/zh/voices/zf_004.pt",
+          "size": 523331,
+          "sha256": "6d50c3a87071a11d703d9d4ff7dd1f77fe6b8c5c3a9e60e81bc848816c0e959f"
+        },
+        {
+          "path": "capabilities/voice/tts/models/zh/voices/zf_005.pt",
+          "size": 523331,
+          "sha256": "64d656103a908954496676529f4e8dee783afd4c8dccd1a9042cd8dbe05e39f4"
+        },
+        {
+          "path": "capabilities/voice/tts/models/zh/voices/zm_009.pt",
+          "size": 523331,
+          "sha256": "eff75f26089f9f986b547985a420f901661057a951088ac7c7d8473a8d6327bd"
+        },
+        {
+          "path": "capabilities/voice/tts/models/zh/voices/zm_010.pt",
+          "size": 523331,
+          "sha256": "d2eeba86192eee269f600ca6821038034abd017532a1fe68ff7b0e86c2983b2a"
+        },
+        {
+          "path": "capabilities/voice/tts/models/zh/voices/zm_011.pt",
+          "size": 523331,
+          "sha256": "978f00b0485869b2461249235429352767c661b0eeef65c37ae393a5c1531f46"
+        },
+        {
+          "path": "capabilities/voice/tts/models/zh/voices/zm_012.pt",
+          "size": 523331,
+          "sha256": "3a94386850fc6e115e298c50583ea8b38eabe415a138fca756cf4f14ca63c1b4"
+        },
+        {
+          "path": "capabilities/voice/tts/models/zh/voices/zm_013.pt",
+          "size": 523331,
+          "sha256": "ef528a5444ab0001bb32c8149ddf44a53412af615f81e050f95d5b05fd10c34a"
         }
       ]
     },

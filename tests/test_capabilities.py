@@ -345,6 +345,17 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(task.wait(2).code, Code.OK)
         self.assertEqual(len(self.audio.played), 1)
 
+    def test_configured_voice_is_forwarded_and_unknown_voice_is_rejected(self):
+        from dataclasses import replace
+        self.voice.close()
+        self.voice.config = replace(self.voice.config, voices=("zf_001", "zm_010"))
+        self.voice.start()
+        self.assertEqual(self.voice.speak('你好', voice="zm_010").wait(2).code, Code.OK)
+        self.assertEqual(self.voice.get_capabilities()["voices"], ["zf_001", "zm_010"])
+        with self.assertRaises(CapabilityError) as exc:
+            self.voice.speak('你好', voice="absent")
+        self.assertEqual(exc.exception.code, Code.UNSUPPORTED)
+
     def test_close_and_restart_resets_workers_and_preserves_asr_setting(self):
         self.voice.close()
         self.voice.start()

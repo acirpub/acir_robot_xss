@@ -21,6 +21,7 @@ class RobotProfileTests(unittest.TestCase):
         self.assertEqual(config_path("camera").name, f"{profile}.yaml")
         self.assertEqual(config_path("input").name, f"{profile}.yaml")
         self.assertEqual(config_path("motion").name, f"{profile}.yaml")
+        self.assertEqual(config_path("voice").name, "config.yaml")
 
     def test_motion_degree_values_are_converted_to_radians(self):
         config = MotionConfig.from_yaml(ROOT / "configs" / "motion" / "N2601.yaml")
@@ -59,9 +60,23 @@ class RobotProfileTests(unittest.TestCase):
         self.assertEqual(profile["capabilities"]["rgb_camera_device"], 0)
         self.assertEqual(profile["capabilities"]["left_arm_dof"], 1)
         self.assertEqual(profile["capabilities"]["right_arm_dof"], 1)
-        for module in ("camera", "input", "motion"):
+        for module in ("camera", "input", "motion", "screen", "voice"):
             path = (ROOT / "configs" / "profiles" / profile["configs"][module]).resolve()
             self.assertTrue(path.is_file(), f"Missing {module} config: {path}")
+
+    def test_voice_identity_has_one_configuration_source(self):
+        import yaml
+
+        voice = yaml.safe_load(
+            (ROOT / "configs" / "voice" / "config.yaml").read_text(encoding="utf-8")
+        )
+        tts = yaml.safe_load(
+            (ROOT / "configs" / "voice" / "tts.yaml").read_text(encoding="utf-8")
+        )
+        self.assertEqual(voice["voice"], "zf_001")
+        self.assertEqual(len(voice["voices"]), 10)
+        self.assertNotIn("voice", tts)
+        self.assertNotIn("voices", tts)
 
     def test_degree_and_radian_fields_cannot_be_mixed(self):
         path = ROOT / "tests" / "_invalid_motion_units.yaml"

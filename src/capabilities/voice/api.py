@@ -1,12 +1,11 @@
 from dataclasses import dataclass
-from pathlib import Path
 import logging
 import queue
 import threading
 import time
 import uuid
 import numpy as np
-from .._support import Capability, Events, Task, config_values, positive, relative_path
+from .._support import Capability, Events, Task, config_path, config_values, positive, relative_path
 from ..types import AsrResult, CapabilityError, Code, Result
 from .text_normalizer import normalize, segments
 from .vad.segmenter import Segmenter
@@ -31,10 +30,19 @@ class VoiceConfig:
     min_speech_seconds: float = .3
     max_speech_seconds: float = 30
     voice: str = "zf_001"
+    voices: tuple[str, ...] = ("zf_001",)
     max_speak_seconds: float = 120
     enable_tts: bool = True
 
     def __post_init__(self):
+        if isinstance(self.voices, str):
+            raise ValueError("voices must be a sequence, not a string")
+        voices = tuple(self.voices)
+        if not voices or any(not isinstance(item, str) or not item.strip() for item in voices):
+            raise ValueError("voices must contain nonempty voice identifiers")
+        if len(set(voices)) != len(voices) or self.voice not in voices:
+            raise ValueError("voices must be unique and include the default voice")
+        object.__setattr__(self, "voices", voices)
         if self.sample_rate != 16000 or self.channels < 1 or not 0 <= self.channel_index < self.channels:
             raise ValueError("V1 requires 16k audio and a valid selected channel")
         for name in ("check_interval", "window_seconds", "silence_seconds", "min_speech_seconds", "max_speech_seconds", "max_speak_seconds"):
@@ -48,13 +56,17 @@ class VoiceConfig:
         base, data = config_values(path)
         for key in ("asr_config", "vad_config", "tts_config"):
             data[key] = str(relative_path(base, data[key]))
+        if "voices" in data:
+            if not isinstance(data["voices"], list):
+                raise ValueError("voices must be a YAML list")
+            data["voices"] = tuple(data["voices"])
         return cls(**data)
 
 
 class Voice(Capability):
     def __init__(self, config=None, *, asr_factory=None, vad_factory=None, tts_factory=None, audio_factory=None):
         super().__init__()
-        self.config = config or VoiceConfig.from_yaml(Path(__file__).with_name("config.yaml"))
+        self.config = config or VoiceConfig.from_yaml(config_path("voice"))
         self._factories = (asr_factory, vad_factory, tts_factory, audio_factory)
         self._asr = self._vad = self._tts = self._audio = None
         self._events = Events()
@@ -83,13 +95,22 @@ class Voice(Capability):
                 from .vad.detector import Silero
                 from .tts.easy_tts import EasyTTS
                 from .audio import AudioDevices
-                factories = tuple(a or b for a, b in zip(self._factories, (Paraformer, Silero, EasyTTS, AudioDevices)))
+                tts_factory = lambda path: EasyTTS(
+                    path, voice=self.config.voice, voices=self.config.voices
+                )
+                factories = tuple(a or b for a, b in zip(self._factories, (Paraformer, Silero, tts_factory, AudioDevices)))
                 self._audio = factories[3](self.config)
                 if hasattr(self._audio, "reserve"):
                     self._audio.reserve()  # Lock BEFORE expensive model loading.
                 self._asr = factories[0](self.config.asr_config)
                 self._vad = factories[1](self.config.vad_config)
                 self._tts = factories[2](self.config.tts_config) if self.config.enable_tts else None
+                backend_voices = tuple(getattr(self._tts, "voices", ())) if self._tts is not None else ()
+                if backend_voices and set(backend_voices) != set(self.config.voices):
+                    raise ValueError(
+                        "Voice configuration and TTS backend expose different voices: "
+                        f"{self.config.voices!r} != {backend_voices!r}"
+                    )
                 self._stop.clear()
                 self._flush()
                 self._audio.open(self._on_audio)
@@ -202,8 +223,8 @@ class Voice(Capability):
         if not .5 <= speed <= 2 or len(text) > 2000:
             raise CapabilityError(Code.OUT_OF_RANGE, "Speed must be .5..2 and text <=2000 chars")
         voice = voice or self.config.voice
-        if voice != self.config.voice:
-            raise CapabilityError(Code.UNSUPPORTED, "Only configured Chinese voice is supported")
+        if voice not in self.config.voices:
+            raise CapabilityError(Code.UNSUPPORTED, f"Unsupported voice: {voice}")
         with self._guard:
             self._require_ready()
             if self._tts is None:
@@ -248,7 +269,8 @@ class Voice(Capability):
                         dropped_blocks=self._dropped, input_status=self._input_status)
 
     def get_capabilities(self):
-        return dict(languages=["zh"], voices=[self.config.voice] if self.config.enable_tts else [], min_speed=.5, max_speed=2.,
+        return dict(languages=["zh"], voices=list(self.config.voices) if self.config.enable_tts else [],
+                    default_voice=self.config.voice, min_speed=.5, max_speed=2.,
                     asr_backend="paraformer", tts_backend="easy_tts_server", streaming_asr=False)
 
     def close(self):

@@ -6,6 +6,7 @@ Do not pretend an unverified model_root is honored by that third-party package.
 import inspect
 import os
 from pathlib import Path
+import re
 import threading
 import numpy as np
 from ..._support import config_values, relative_path
@@ -14,10 +15,31 @@ from ...types import CapabilityError, Code
 _factory_lock = threading.Lock()
 
 
+def _configured_voices(data):
+    values = data.get("voices", [data.get("voice", "zf_001")])
+    if not isinstance(values, list) or not values:
+        raise ValueError("voices must be a nonempty YAML list")
+    voices = tuple(values)
+    if any(not isinstance(item, str) or re.fullmatch(r"z[fm]_\d{3}", item) is None for item in voices):
+        raise ValueError("Chinese voice identifiers must look like zf_001 or zm_010")
+    if len(set(voices)) != len(voices):
+        raise ValueError("voices must not contain duplicates")
+    default = data.get("voice", voices[0])
+    if default not in voices:
+        raise ValueError("The default voice must be included in voices")
+    return voices, default
+
+
 class EasyTTS:
-    def __init__(self, config):
+    def __init__(self, config, *, voice=None, voices=None):
         base, data = config_values(config)
+        data = dict(data)
+        if voices is not None:
+            data["voices"] = list(voices)
+        if voice is not None:
+            data["voice"] = voice
         root = relative_path(base, data["model_root"])
+        self.voices, self.voice = _configured_voices(data)
         if not data.get("verified_local_models"):
             raise CapabilityError(Code.NOT_READY, "TTS weights/factory configuration have not been verified. See tts/models/zh/README.md")
         if not root.is_dir() or not any(root.rglob("*.pt")) and not any(root.rglob("*.onnx")) and not any(root.rglob("*.safetensors")):
@@ -25,7 +47,6 @@ class EasyTTS:
         if data.get("local_chinese", False):
             self.engine = _local_chinese(root, data)
             self.sample_rate = self.engine.sample_rate
-            self.voice = data.get("voice", "zf_001")
             return
         from easy_tts_server import create_tts_engine
         kwargs = data.get("factory_kwargs", {})
@@ -50,7 +71,6 @@ class EasyTTS:
         self.sample_rate = next((int(getattr(self.engine, key)) for key in ("sample_rate", "sampling_rate", "sr")
                                  if isinstance(getattr(self.engine, key, None), int) and getattr(self.engine, key) > 0),
                                 int(data.get("sample_rate", 24000)))
-        self.voice = data.get("voice", "zf_xiaoyi")
 
     def synthesize(self, text, voice):
         audio = np.asarray(self.engine.tts(text, language="zh", voice=voice), dtype=np.float32)
@@ -72,13 +92,15 @@ def _local_chinese(root, data):
     import torch
     from kokoro import KModel, KPipeline
     from easy_tts_server.tts.synthesis_core import SynthesisCore
-    required = ("config.json", "kokoro-v1_1-zh.pth", "voices/zf_001.pt")
+    voices, default_voice = _configured_voices(data)
+    required = ("config.json", "kokoro-v1_1-zh.pth")
     for name in required:
         if not (root / name).is_file():
             raise FileNotFoundError(f"Missing local Chinese TTS asset: {root / name}")
-    voice = data.get("voice", "zf_001")
-    if voice != "zf_001":
-        raise ValueError("Verified Chinese adapter exposes zf_001, not the old invalid zf_xiaoyi alias")
+    for voice in voices:
+        path = root / "voices" / f"{voice}.pt"
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing local Chinese voice: {path}")
 
     class LocalChinese(SynthesisCore):
         def __init__(self):
@@ -87,16 +109,17 @@ def _local_chinese(root, data):
             self.device = ("cuda" if torch.cuda.is_available() else "cpu") if requested == "auto" else requested
             self.sample_rate = 24000
             self.speed = 1.1
-            self.voices = {"zh": [voice]}
-            self.default_voices = {"zh": voice}
+            self.voices = {"zh": list(voices)}
+            self.default_voices = {"zh": default_voice}
             config = json.loads((root / "config.json").read_text(encoding="utf-8"))
-            self.model = KModel(repo_id=self.repo_id, config=config, model=str(root / required[1])).to(self.device).eval()
+            self.model = KModel(repo_id=self.repo_id, config=config, model=str(root / "kokoro-v1_1-zh.pth")).to(self.device).eval()
             pipeline = KPipeline(lang_code="z", repo_id=self.repo_id, model=self.model)
-            with (root / required[2]).open("rb") as stream:
-                pipeline.voices[voice] = torch.load(stream, weights_only=True, map_location="cpu")
+            for voice in voices:
+                with (root / "voices" / f"{voice}.pt").open("rb") as stream:
+                    pipeline.voices[voice] = torch.load(stream, weights_only=True, map_location="cpu")
             self.pipelines = {"zh": pipeline}
 
-        def tts(self, text, language="zh", voice=voice):
+        def tts(self, text, language="zh", voice=default_voice):
             if language != "zh" or voice not in self.voices["zh"]:
                 raise ValueError("Only verified Chinese synthesis is enabled")
             # Unlike the old next(generator), consume every chunk of the phrase.

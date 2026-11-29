@@ -32,7 +32,7 @@ class ModelManifestTests(unittest.TestCase):
                 self.assertEqual(path.stat().st_size, entry["size"])
                 self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
                 total += 1
-        self.assertEqual(total, 29)
+        self.assertEqual(total, 38)
 
     def test_old_capability_level_manifest_was_removed(self):
         self.assertFalse((ROOT / "src" / "capabilities" / "models_manifest.json").exists())

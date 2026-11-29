@@ -32,3 +32,4 @@ include-package-data = false
 "share/acir_robot_xss/configs/input" = ["configs/input/N2601.yaml", "configs/input/M2601.yaml"]
 "share/acir_robot_xss/configs/motion" = ["configs/motion/N2601.yaml", "configs/motion/M2601.yaml", "configs/motion/gestures.yaml"]
 "share/acir_robot_xss/configs/screen" = ["configs/screen/config.yaml", "configs/screen/catalog.yaml"]
+"share/acir_robot_xss/configs/voice" = ["configs/voice/config.yaml", "configs/voice/asr.yaml", "configs/voice/vad.yaml", "configs/voice/tts.yaml", "configs/voice/hotwords.txt"]

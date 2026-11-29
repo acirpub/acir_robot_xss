@@ -73,7 +73,7 @@ def main():
     report['verified_model_files']=verified
     report['optional_models_not_installed']=optional_missing
     start=time.monotonic()
-    engine=Paraformer(ROOT/'src/capabilities/voice/asr/config.yaml')
+    engine=Paraformer(ROOT/'configs/voice/asr.yaml')
     try:
         with wave.open(str(ROOT/'src/capabilities/voice/asr/models/paraformer/example/asr_example.wav'),'rb') as f:
             rate=f.getframerate(); audio=np.frombuffer(f.readframes(f.getnframes()),np.int16).astype(np.float32)/32768
@@ -81,10 +81,11 @@ def main():
         assert text, 'ASR returned no text'
         report['asr']=dict(text=text,seconds=time.monotonic()-start,device=str(engine.engine.device))
     finally:engine.close()
-    vad=Silero(ROOT/'src/capabilities/voice/vad/config.yaml')
+    vad=Silero(ROOT/'configs/voice/vad.yaml')
     try:report['vad_detected_speech']=vad.speech(audio,rate)
     finally:vad.close()
-    tts=EasyTTS(ROOT/'src/capabilities/voice/tts/config.yaml')
+    voice_config=VoiceConfig.from_yaml(ROOT/'configs/voice/config.yaml')
+    tts=EasyTTS(voice_config.tts_config, voice=voice_config.voice, voices=voice_config.voices)
     try:
         samples,sr=tts.synthesize(normalize('您好，这是独立环境测试。今天十点二摄氏度。'),'zf_001')
         assert len(samples)>0 and np.isfinite(samples).all()

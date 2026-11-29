@@ -41,7 +41,7 @@ Voice 额外需要 PyTorch、FunASR、Silero VAD、sounddevice、Kokoro，及现
 - `voice/vad/models/silero`：从 silero-vad 6.2.3 wheel 提取本地 JIT 和许可；版本明确记录，不宣称与所有旧机器人版本相同。
 - `src/models_manifest.json`：跨能力模块的模型分组及 SHA-256 清单，迁移打包时应随模型一起保留。
 - `screen/assets`：现有 neutral、happy 表情视频及 SimHei 字体。
-- `voice/tts/models/zh`：已从 120 补齐 Kokoro-82M-v1.1-zh 权重、配置和 zf_001 中文音色，见该目录说明。
+- `voice/tts/models/zh`：包含 Kokoro-82M-v1.1-zh 主模型，以及五个中文女声和五个中文男声音色权重，见该目录说明。
 
 不保留 SenseVoice 和独立 Kokoro 分支，不生成伪权重。模型参数和词表保留原目录结构。
 安装包必须包含 models、assets、YAML 和热词等非代码文件。运行缓存和协议日志放系统临时数据目录，配置及模型目录不写临时数据。
@@ -112,17 +112,17 @@ Task.wait 才能等待实际清理完成。wait 超时不等于任务取消。
 ```python
 from acir_robot_xss.capabilities import Voice, VoiceConfig
 
-config = VoiceConfig.from_yaml("src/capabilities/voice/config.yaml")
+config = VoiceConfig.from_yaml("configs/voice/config.yaml")
 voice = Voice(config)
 with voice:
     sub = voice.subscribe_asr(lambda result: print(result.text))
     print(voice.speak("今天十点二摄氏度").wait(30))
 ```
 
-模型和热词路径相对所属配置文件解析，不依赖工作目录。
+Voice、ASR、VAD、TTS 和热词配置统一位于 `configs/voice/`。模型通过 `@package/` 路径引用源码包内的离线权重，不依赖工作目录。
 16k 采集、可配置输入通道选取，不暗中混合多麦克风；默认维持现有一声道输入。
 VAD 窗口和前置补偿不重复拼接当前音频，最终 ASR 包含完整语音段。
-TTS 权重已补齐，默认中文音色为实际使用的 zf_001。local_chinese 适配直接读取本地文件，不采用不透明 factory 默认下载。
+TTS 权重已补齐，默认中文音色为 `zf_001`。`voices` 可配置 `zf_001` 至 `zf_005`、`zm_009` 至 `zm_013`，应用可通过 `Voice.get_capabilities()` 查询后传给 `Voice.speak()`。`local_chinese` 适配直接读取本地文件，不采用不透明 factory 默认下载。
 120 已验证模型和音频输出；其他机器仍需安装匹配第三方依赖。可设置 enable_tts=false 只使用 ASR。
 TTS speed 使用播放采样率倍率，类似旧 playback_speed，会同时改变音高，不宣称无变调合成语速控制。
 取消不能强杀正在运行的第三方推理线程；在途推理结束前任务不终结、不释放冲突资源，结果随后丢弃，不能播放。

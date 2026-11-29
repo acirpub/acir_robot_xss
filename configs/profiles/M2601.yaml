@@ -11,3 +11,4 @@ configs:
   input: ../input/M2601.yaml
   motion: ../motion/M2601.yaml
   screen: ../screen/config.yaml
+  voice: ../voice/config.yaml

@@ -14,7 +14,7 @@ llm:
   ca_file: null
 
 capabilities:
-  voice_config: ../src/capabilities/voice/config.yaml
+  voice_config: ../configs/voice/config.yaml
   screen_config: ../configs/screen/config.yaml
   motion_config: ../configs/motion/N2601.yaml
   input_config: ../configs/input/N2601.yaml

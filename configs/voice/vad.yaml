@@ -1,0 +1,2 @@
+model: "@package/capabilities/voice/vad/models/silero/silero_vad.jit"
+threshold: 0.3
