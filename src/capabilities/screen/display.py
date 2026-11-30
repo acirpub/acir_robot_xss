@@ -37,9 +37,21 @@ def monitor_rectangle(index, output_name=None):
         if output_name:
             raise ValueError("Use monitor_index on Windows, not an X11 output_name")
     else:
-        if not os.environ.get("DISPLAY") or os.environ.get("XDG_SESSION_TYPE") == "wayland":
-            raise OSError("This backend requires X11; native Wayland backend is not implemented")
-        result = subprocess.run(["xrandr", "--query"], check=True, capture_output=True, text=True, timeout=3)
+        # A Wayland desktop may still expose a fully usable XWayland DISPLAY.
+        # Test the capability we actually need instead of rejecting the whole
+        # session solely because XDG_SESSION_TYPE says "wayland".
+        if not os.environ.get("DISPLAY"):
+            raise OSError("X11/XWayland DISPLAY is unavailable")
+        try:
+            result = subprocess.run(
+                ["xrandr", "--query"],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=3,
+            )
+        except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+            raise OSError("Cannot query X11/XWayland displays with xrandr") from exc
         named = []
         for line in result.stdout.splitlines():
             match = re.match(r"^(\S+) connected(?: primary)? (\d+)x(\d+)\+(-?\d+)\+(-?\d+)", line)
