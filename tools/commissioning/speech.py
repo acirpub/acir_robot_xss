@@ -15,7 +15,8 @@ class SpeechPrompter:
         self.root = Path(root)
         if config is None:
             from acir_robot_xss.capabilities import VoiceConfig
-            config = VoiceConfig.from_yaml(self.root/'src/capabilities/voice/config.yaml')
+            from acir_robot_xss.capabilities._support import config_path
+            config = VoiceConfig.from_yaml(config_path("voice"))
         self.config = config
         self._engine_factory, self._audio_factory = engine_factory, audio_factory
         self._normalizer = normalizer
@@ -42,10 +43,15 @@ class SpeechPrompter:
                 if self._engine is None:
                     if self._engine_factory is None:
                         from acir_robot_xss.capabilities.voice.tts.easy_tts import EasyTTS
-                        engine_factory = EasyTTS
+                        self._engine = EasyTTS(
+                            self.config.tts_config,
+                            voice=self.config.voice,
+                            voices=self.config.voices,
+                        )
                     else:
-                        engine_factory = self._engine_factory
-                    self._engine = engine_factory(self.config.tts_config)
+                        # Keep injected test/vendor factories backward compatible
+                        # with the original single-config argument contract.
+                        self._engine = self._engine_factory(self.config.tts_config)
                 deadline = time.monotonic()+self.config.max_speak_seconds
                 print('语音提示：'+text, flush=True)
                 audio, rate = self._engine.synthesize(normalize(text), self.config.voice)
