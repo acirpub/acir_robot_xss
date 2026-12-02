@@ -376,6 +376,19 @@ class VoiceTests(unittest.TestCase):
             self.voice.speak('你好')
         self.assertEqual(exc.exception.code, Code.UNSUPPORTED)
 
+    def test_tts_only_does_not_initialize_asr_vad_or_input_stream(self):
+        from dataclasses import replace
+        self.voice.close()
+        self.voice.config = replace(self.voice.config, enable_asr=False)
+        def fail(_): raise AssertionError('Disabled ASR/VAD must not initialize')
+        _, _, tts, audio = self.voice._factories
+        self.audio.callback = None
+        self.voice._factories = (fail, fail, tts, audio)
+        self.voice.start()
+        self.assertIsNone(self.audio.callback)
+        self.assertEqual(self.voice.get_status()['asr_state'], 'UNAVAILABLE')
+        self.assertEqual(self.voice.speak('浣犲ソ').wait(2).code, Code.OK)
+
     def test_disabled_during_speech_stays_disabled_after_success(self):
         self.tts.block = True
         task = self.voice.speak('你好')

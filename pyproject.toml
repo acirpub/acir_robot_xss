@@ -9,6 +9,9 @@ description = "Native, ROS-independent robot capabilities"
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "PyYAML>=6"]
 
+[project.scripts]
+xiaosuansuan = "acir_robot_xss.cli.main:main"
+
 [project.optional-dependencies]
 camera = ["opencv-python>=4.8"]
 screen = ["opencv-python>=4.8", "Pillow>=10"]
@@ -18,7 +21,7 @@ voice = ["sounddevice>=0.4", "funasr>=1.2", "silero-vad"]
 
 [tool.setuptools]
 package-dir = {"acir_robot_xss" = "src"}
-packages = ["acir_robot_xss", "acir_robot_xss.capabilities", "acir_robot_xss.capabilities.camera", "acir_robot_xss.capabilities.input", "acir_robot_xss.capabilities.input.sources", "acir_robot_xss.capabilities.motion", "acir_robot_xss.capabilities.screen", "acir_robot_xss.capabilities.voice", "acir_robot_xss.capabilities.voice.asr", "acir_robot_xss.capabilities.voice.tts", "acir_robot_xss.capabilities.voice.vad", "acir_robot_xss.capabilities.drivers", "acir_robot_xss.capabilities.drivers.servo"]
+packages = ["acir_robot_xss", "acir_robot_xss.capabilities", "acir_robot_xss.capabilities.camera", "acir_robot_xss.capabilities.input", "acir_robot_xss.capabilities.input.sources", "acir_robot_xss.capabilities.motion", "acir_robot_xss.capabilities.screen", "acir_robot_xss.capabilities.voice", "acir_robot_xss.capabilities.voice.asr", "acir_robot_xss.capabilities.voice.tts", "acir_robot_xss.capabilities.voice.vad", "acir_robot_xss.capabilities.drivers", "acir_robot_xss.capabilities.drivers.servo", "acir_robot_xss.cli", "acir_robot_xss.cli.commands"]
 include-package-data = false
 
 [tool.setuptools.package-data]

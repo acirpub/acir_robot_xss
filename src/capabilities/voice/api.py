@@ -32,9 +32,12 @@ class VoiceConfig:
     voice: str = "zf_001"
     voices: tuple[str, ...] = ("zf_001",)
     max_speak_seconds: float = 120
+    enable_asr: bool = True
     enable_tts: bool = True
 
     def __post_init__(self):
+        if type(self.enable_asr) is not bool or type(self.enable_tts) is not bool:
+            raise ValueError("enable_asr and enable_tts must be bool")
         if isinstance(self.voices, str):
             raise ValueError("voices must be a sequence, not a string")
         voices = tuple(self.voices)
@@ -102,8 +105,8 @@ class Voice(Capability):
                 self._audio = factories[3](self.config)
                 if hasattr(self._audio, "reserve"):
                     self._audio.reserve()  # Lock BEFORE expensive model loading.
-                self._asr = factories[0](self.config.asr_config)
-                self._vad = factories[1](self.config.vad_config)
+                self._asr = factories[0](self.config.asr_config) if self.config.enable_asr else None
+                self._vad = factories[1](self.config.vad_config) if self.config.enable_asr else None
                 self._tts = factories[2](self.config.tts_config) if self.config.enable_tts else None
                 backend_voices = tuple(getattr(self._tts, "voices", ())) if self._tts is not None else ()
                 if backend_voices and set(backend_voices) != set(self.config.voices):
@@ -113,10 +116,12 @@ class Voice(Capability):
                     )
                 self._stop.clear()
                 self._flush()
-                self._audio.open(self._on_audio)
+                if self.config.enable_asr:
+                    self._audio.open(self._on_audio)
                 self.state = "READY"
-                self._thread = threading.Thread(target=self._listen, daemon=True, name="voice-asr")
-                self._thread.start()
+                if self.config.enable_asr:
+                    self._thread = threading.Thread(target=self._listen, daemon=True, name="voice-asr")
+                    self._thread.start()
             except Exception as exc:
                 self.state, self.last_error = "ERROR", str(exc)
                 for backend in (self._audio, self._tts, self._vad, self._asr):
@@ -195,6 +200,8 @@ class Voice(Capability):
             log.exception("Voice ASR worker failed")
 
     def subscribe_asr(self, callback):
+        if not self.config.enable_asr:
+            raise CapabilityError(Code.UNSUPPORTED, "ASR is disabled in this Voice instance")
         def deliver(item):
             epoch, result = item
             with self._delivery_guard:
@@ -207,6 +214,8 @@ class Voice(Capability):
     def set_asr_enabled(self, enabled):
         if type(enabled) is not bool:
             raise CapabilityError(Code.INVALID_ARGUMENT, "enabled must be bool")
+        if not self.config.enable_asr:
+            raise CapabilityError(Code.UNSUPPORTED, "ASR is disabled in this Voice instance")
         # Wait for any already-entered delivery to finish before confirming the
         # switch. Queued/in-flight inference results are epoch-invalidated.
         with self._delivery_guard:
@@ -262,7 +271,7 @@ class Voice(Capability):
 
     def get_status(self):
         with self._guard:
-            asr_state = "DISABLED" if not self._enabled else "ERROR" if self.state != "READY" else "SUPPRESSED" if self._speaking else "RECOGNIZING" if self._recognizing else "LISTENING"
+            asr_state = "UNAVAILABLE" if not self.config.enable_asr else "DISABLED" if not self._enabled else "ERROR" if self.state != "READY" else "SUPPRESSED" if self._speaking else "RECOGNIZING" if self._recognizing else "LISTENING"
             return dict(asr_state=asr_state, speak_state=(self._task.feedback or "SYNTHESIZING") if self._speaking else "IDLE",
                         lifecycle=self.state, last_error=self.last_error,
                         last_audio_age=time.monotonic() - self._last_audio if self._last_audio else None,
@@ -271,7 +280,9 @@ class Voice(Capability):
     def get_capabilities(self):
         return dict(languages=["zh"], voices=list(self.config.voices) if self.config.enable_tts else [],
                     default_voice=self.config.voice, min_speed=.5, max_speed=2.,
-                    asr_backend="paraformer", tts_backend="easy_tts_server", streaming_asr=False)
+                    asr_backend="paraformer" if self.config.enable_asr else None,
+                    tts_backend="easy_tts_server" if self.config.enable_tts else None,
+                    streaming_asr=False)
 
     def close(self):
         with self._guard:
