@@ -1,0 +1,8 @@
+string text
+string voice
+float32 speed
+---
+bool success
+string message
+---
+string state

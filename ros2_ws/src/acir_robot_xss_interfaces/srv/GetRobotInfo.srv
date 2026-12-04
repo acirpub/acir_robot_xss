@@ -1,0 +1,6 @@
+---
+string robot_id
+string profile
+string ros_namespace
+string sdk_version
+string[] capabilities

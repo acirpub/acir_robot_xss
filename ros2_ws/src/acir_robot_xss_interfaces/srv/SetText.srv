@@ -1,0 +1,7 @@
+string region
+string text
+float32 duration
+string alignment
+---
+bool success
+string message

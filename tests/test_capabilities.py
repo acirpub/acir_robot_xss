@@ -432,6 +432,21 @@ class ScreenTests(unittest.TestCase):
         finally:
             screen.close()
 
+    def test_clear_text_removes_one_or_all_regions(self):
+        display = FakeDisplay(None)
+        screen = Screen(display_factory=lambda _: display)
+        screen.start()
+        try:
+            screen.set_text('top', 'top', duration=0)
+            screen.set_text('bottom', 'bottom', duration=0)
+            screen.clear_text('top')
+            self.assertNotIn('top', screen._texts)
+            self.assertIn('bottom', screen._texts)
+            screen.clear_text('all')
+            self.assertEqual(screen._texts, {})
+        finally:
+            screen.close()
+
     def test_fullscreen_composes_at_detected_monitor_resolution(self):
         display = SizedFakeDisplay(None)
         screen = Screen(display_factory=lambda _: display)

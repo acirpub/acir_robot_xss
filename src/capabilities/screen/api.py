@@ -107,6 +107,11 @@ class Screen(Capability):
         positive(duration, "duration", allow_zero=True)
         return self._request("text", region, text, float(duration), alignment)
 
+    def clear_text(self, region):
+        if region not in {"top", "bottom", "all"}:
+            raise CapabilityError(Code.INVALID_ARGUMENT, "Unknown text region")
+        return self._request("clear_text", region)
+
     def set_icon(self, position, icon):
         if position not in {"top_left", "top_right"}:
             raise CapabilityError(Code.UNSUPPORTED, "Unknown icon position")
@@ -203,6 +208,12 @@ class Screen(Capability):
                             region, text, duration, alignment = args
                             lines = self._layout(text, font, width, height, margin, line_gap) if text else []
                             self._texts[region] = (lines, duration, None, alignment)
+                        elif operation == "clear_text":
+                            region, = args
+                            if region == "all":
+                                self._texts.clear()
+                            else:
+                                self._texts.pop(region, None)
                         elif operation == "icon":
                             position, name = args
                             if not name:

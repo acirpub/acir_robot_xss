@@ -1,0 +1,5 @@
+string position
+string icon
+---
+bool success
+string message

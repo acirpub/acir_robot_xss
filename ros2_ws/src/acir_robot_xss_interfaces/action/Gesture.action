@@ -1,0 +1,7 @@
+string name
+float32 angle_deg
+---
+bool success
+string message
+---
+string state

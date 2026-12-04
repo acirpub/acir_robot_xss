@@ -1,0 +1,20 @@
+ros2:
+  enabled: true
+  robot_id: xss_m2601_001
+  namespace: /xss_m2601_001
+  domain_id: 10
+  rmw_implementation: rmw_fastrtps_cpp
+  # Leave empty to use the ROS-generated entry point interpreter.
+  # Robot deployments can point this at their isolated capability environment.
+  python_executable: /home/acir/miniconda3/envs/acir_robot_xss/bin/python
+  nodes:
+    voice: true
+    camera: true
+    screen: true
+    motion: true
+    input: true
+    robot_state: true
+  rates:
+    status_hz: 2.0
+    joint_state_hz: 10.0
+    camera_hz: 30.0

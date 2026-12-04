@@ -1,0 +1,60 @@
+from rclpy.node import Node
+
+from acir_robot_xss.capabilities import Code, Screen
+from acir_robot_xss_interfaces.msg import ScreenStatus
+from acir_robot_xss_interfaces.srv import (ClearText, GetCapabilities, SetExpression,
+                                            SetIcon, SetText)
+
+from .common import json_text, run_node
+
+
+class ScreenNode(Node):
+    def __init__(self, config):
+        super().__init__("screen_node", namespace=config.namespace)
+        self._screen = Screen(); self._screen.start()
+        self._status_pub = self.create_publisher(ScreenStatus, "screen/status", 10)
+        self.create_service(SetExpression, "screen/set_expression", self._set_expression)
+        self.create_service(SetText, "screen/set_text", self._set_text)
+        self.create_service(SetIcon, "screen/set_icon", self._set_icon)
+        self.create_service(ClearText, "screen/clear_text", self._clear_text)
+        self.create_service(GetCapabilities, "screen/get_capabilities", self._capabilities)
+        self.create_timer(1.0 / config.status_hz, self._publish_status)
+
+    @staticmethod
+    def _reply(response, operation):
+        try:
+            result = operation()
+            response.success = result.code == Code.OK; response.message = result.message
+        except Exception as exc:
+            response.success = False; response.message = str(exc)
+        return response
+
+    def _set_expression(self, request, response):
+        return self._reply(response, lambda: self._screen.set_expression(request.expression))
+
+    def _set_text(self, request, response):
+        return self._reply(response, lambda: self._screen.set_text(
+            request.region, request.text, request.duration, request.alignment or "left"))
+
+    def _set_icon(self, request, response):
+        return self._reply(response, lambda: self._screen.set_icon(request.position, request.icon))
+
+    def _clear_text(self, request, response):
+        return self._reply(response, lambda: self._screen.clear_text(request.region))
+
+    def _capabilities(self, _, response):
+        response.success = True; response.json = json_text(self._screen.get_capabilities())
+        return response
+
+    def _publish_status(self):
+        status = self._screen.get_status(); size = status["render_size"]
+        self._status_pub.publish(ScreenStatus(ready=status["ready"], expression=status["expression"],
+            width=size[0], height=size[1], last_error=status["last_error"]))
+
+    def destroy_node(self):
+        self._screen.close()
+        return super().destroy_node()
+
+
+def main(args=None):
+    run_node(ScreenNode, args)

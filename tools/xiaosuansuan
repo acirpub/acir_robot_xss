@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -eo pipefail
+
+PROJECT_DIR="${ACIR_ROBOT_XSS_HOME:-$HOME/acir_robot_xss}"
+CONDA_PYTHON="${ACIR_ROBOT_XSS_PYTHON:-$HOME/miniconda3/envs/acir_robot_xss/bin/python}"
+ROS_DISTRO_NAME="${ACIR_ROBOT_XSS_ROS_DISTRO:-jazzy}"
+
+# Sourcing ROS is harmless for direct mode and makes configured ros2 mode work
+# without requiring users to prepare every shell manually.
+ROS_SETUP="/opt/ros/$ROS_DISTRO_NAME/setup.bash"
+WORKSPACE_SETUP="$PROJECT_DIR/ros2_ws/install/setup.bash"
+if [[ -r "$ROS_SETUP" ]]; then
+    source "$ROS_SETUP"
+fi
+if [[ -r "$WORKSPACE_SETUP" ]]; then
+    source "$WORKSPACE_SETUP"
+fi
+
+if [[ ! -x "$CONDA_PYTHON" ]]; then
+    printf 'xiaosuansuan Python not found: %s\n' "$CONDA_PYTHON" >&2
+    exit 1
+fi
+
+cd "$PROJECT_DIR"
+exec "$CONDA_PYTHON" -m acir_robot_xss.cli.main "$@"

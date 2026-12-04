@@ -1,0 +1,9 @@
+string[] names
+float64[] positions
+float64[] velocities
+float32 timeout
+---
+bool success
+string message
+---
+sensor_msgs/JointState current

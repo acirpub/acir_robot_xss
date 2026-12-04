@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=关闭小算算 ROS 2
+Comment=关闭小算算全部 ROS 2 能力节点
+Exec=/home/acir/acir_robot_xss/tools/ros2/stop_ros2.sh
+Icon=media-playback-stop
+Terminal=false
+StartupNotify=true
+Categories=Utility;Robotics;

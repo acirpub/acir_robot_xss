@@ -1,0 +1,6 @@
+cli:
+  # direct: open the native capability required by each command.
+  # ros2: use the persistent ROS 2 capability nodes.
+  backend: ros2
+  connect_timeout: 3.0
+  command_timeout: 120.0

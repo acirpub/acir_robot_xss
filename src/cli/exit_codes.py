@@ -1,0 +1,14 @@
+EXIT_CODES = {
+    "OK": 0,
+    "INVALID_ARGUMENT": 2,
+    "UNSUPPORTED": 3,
+    "NOT_READY": 4,
+    "BUSY": 4,
+    "SERVICE_UNAVAILABLE": 5,
+    "DEVICE_ERROR": 6,
+    "EXECUTION_FAILED": 6,
+    "OUT_OF_RANGE": 6,
+    "TIMEOUT": 7,
+    "CANCELLED": 8,
+    "INTERRUPTED": 130,
+}
