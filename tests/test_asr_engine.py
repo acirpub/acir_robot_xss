@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from capabilities.voice.asr.engine import ASREngine, _FunASRNoiseFilter
+from capabilities.speech.asr.engine import ASREngine, _FunASRNoiseFilter
 
 
 class FakeModel:

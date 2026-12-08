@@ -8,7 +8,7 @@ find_package(sensor_msgs REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/AsrResult.msg"
-  "msg/VoiceStatus.msg"
+  "msg/SpeechStatus.msg"
   "msg/ScreenStatus.msg"
   "msg/InputEvent.msg"
   "msg/InputStatus.msg"

@@ -8,9 +8,10 @@ from ..capabilities._support import config_path, config_values
 from ..capabilities.camera import Camera, CameraConfig
 from ..capabilities.input import Input, InputConfig
 from ..capabilities.motion import Gestures, Motion, MotionConfig
+from ..capabilities.audio import Audio, AudioConfig
 from ..capabilities.screen import Screen, ScreenConfig
+from ..capabilities.speech import Speech, SpeechConfig
 from ..capabilities.types import CapabilityError, Code, JointTarget
-from ..capabilities.voice import Voice, VoiceConfig
 from .client import RobotClient
 
 
@@ -38,7 +39,8 @@ class DirectClient(RobotClient):
 
     def capabilities(self):
         motion = MotionConfig.from_yaml(config_path("motion"))
-        voice = VoiceConfig.from_yaml(config_path("voice"))
+        audio = AudioConfig.from_yaml(config_path("audio"))
+        speech = SpeechConfig.from_yaml(config_path("speech"))
         _, catalog = config_values(ScreenConfig.from_yaml(config_path("screen")).catalog)
         camera = CameraConfig.from_yaml(config_path("camera"))
         input_config = InputConfig.from_yaml(config_path("input"))
@@ -47,7 +49,10 @@ class DirectClient(RobotClient):
                                   "max_deg": round(math.degrees(j.max_position), 3),
                                   "max_speed_deg_s": round(math.degrees(j.max_velocity), 3)}
                        for j in motion.joints},
-            "voice": {"voices": list(voice.voices), "asr": "paraformer", "tts": "easy_tts_server"},
+            "audio": {"capture": audio.capture_enabled, "sample_rate": audio.sample_rate,
+                      "channels": audio.channels},
+            "speech": {"voices": list(speech.voices), "asr": "paraformer",
+                       "tts": "easy_tts_server"},
             "screen": {"expressions": list(catalog.get("expressions", {}))},
             "camera": {"device": camera.device, "width": camera.width,
                        "height": camera.height, "fps": camera.fps},
@@ -56,15 +61,19 @@ class DirectClient(RobotClient):
 
     def status(self, module):
         factories = {
-            "voice": lambda: Voice(VoiceConfig.from_yaml(config_path("voice"))),
+            "audio": lambda: Audio(AudioConfig.from_yaml(config_path("audio"))),
             "camera": lambda: Camera(CameraConfig.from_yaml(config_path("camera"))),
             "screen": lambda: Screen(ScreenConfig.from_yaml(config_path("screen"))),
             "motion": lambda: Motion(MotionConfig.from_yaml(config_path("motion"))),
             "input": lambda: Input(InputConfig.from_yaml(config_path("input"))),
         }
-        if module not in factories:
+        if module not in factories and module != "speech":
             raise CapabilityError(Code.INVALID_ARGUMENT, f"Unknown capability: {module}")
-        capability = self._open(factories[module]())
+        if module == "speech":
+            audio = self._open(Audio(AudioConfig.from_yaml(config_path("audio"))))
+            capability = self._open(Speech(audio, SpeechConfig.from_yaml(config_path("speech"))))
+        else:
+            capability = self._open(factories[module]())
         if module == "camera":
             deadline = time.monotonic() + 3
             while time.monotonic() < deadline and capability.get_status()["width"] == 0:
@@ -72,15 +81,18 @@ class DirectClient(RobotClient):
         return capability.get_status()
 
     def say(self, text, voice="", speed=1, timeout=120):
-        config = replace(VoiceConfig.from_yaml(config_path("voice")), enable_asr=False)
-        module = self._open(Voice(config))
+        audio_config = replace(AudioConfig.from_yaml(config_path("audio")), capture_enabled=False)
+        audio = self._open(Audio(audio_config))
+        config = replace(SpeechConfig.from_yaml(config_path("speech")), enable_asr=False)
+        module = self._open(Speech(audio, config))
         result = module.speak(text, voice, speed).wait(timeout)
         if result.code != Code.OK:
             raise CapabilityError(result.code, result.message)
         return result
 
     def listen(self, once=False, timeout=None, callback=print):
-        module = self._open(Voice(VoiceConfig.from_yaml(config_path("voice"))))
+        audio = self._open(Audio(AudioConfig.from_yaml(config_path("audio"))))
+        module = self._open(Speech(audio, SpeechConfig.from_yaml(config_path("speech"))))
         done = threading.Event()
         def deliver(result):
             callback(result.text)

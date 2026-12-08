@@ -6,7 +6,7 @@ from rclpy.node import Node
 from sensor_msgs.msg import JointState
 
 from acir_robot_xss.capabilities._support import config_path, config_values
-from acir_robot_xss_interfaces.msg import InputStatus, ScreenStatus, VoiceStatus
+from acir_robot_xss_interfaces.msg import InputStatus, ScreenStatus, SpeechStatus
 from acir_robot_xss_interfaces.srv import GetRobotInfo
 
 from .common import run_node
@@ -17,7 +17,7 @@ class RobotStateNode(Node):
         super().__init__("robot_state_node", namespace=config.namespace)
         self._config = config; self._seen = {}
         self._status_pub = self.create_publisher(DiagnosticArray, "robot/status", 10)
-        self.create_subscription(VoiceStatus, "voice/status", lambda m: self._record("voice", m), 10)
+        self.create_subscription(SpeechStatus, "speech/status", lambda m: self._record("speech", m), 10)
         self.create_subscription(ScreenStatus, "screen/status", lambda m: self._record("screen", m), 10)
         self.create_subscription(InputStatus, "input/status", lambda m: self._record("input", m), 10)
         self.create_subscription(DiagnosticArray, "camera/status", lambda m: self._record("camera", m), 10)

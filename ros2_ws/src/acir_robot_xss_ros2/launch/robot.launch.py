@@ -26,7 +26,7 @@ def _launch(context):
     ]
     if not data.get("enabled", True):
         return actions
-    known_nodes = ("voice", "camera", "screen", "motion", "input", "robot_state")
+    known_nodes = ("speech", "camera", "screen", "motion", "input", "robot_state")
     if selected_node and selected_node != "all" and selected_node not in known_nodes:
         raise ValueError(f"Unknown ROS 2 node_name: {selected_node}")
     selected_nodes = known_nodes if selected_node in ("", "all") else (selected_node,)

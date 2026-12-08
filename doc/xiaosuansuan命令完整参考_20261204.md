@@ -43,7 +43,7 @@ xiaosuansuan [--json] [--verbose] <命令> [参数]
 示例：
 
 ```bash
-xiaosuansuan --json status voice
+xiaosuansuan --json status speech
 xiaosuansuan --verbose say "测试语音"
 ```
 
@@ -64,7 +64,7 @@ xiaosuansuan capabilities
 ```
 
 - direct 模式读取当前硬件配置。
-- ROS 2 模式分别查询 Voice、Camera、Screen、Motion、Input 节点公布的能力。
+- ROS 2 模式分别查询 Speech、Camera、Screen、Motion、Input 节点公布的能力。
 - 可用于确认可用音色、表情、关节和预设动作。
 
 ### 3.3 查看状态
@@ -72,7 +72,7 @@ xiaosuansuan capabilities
 ```bash
 xiaosuansuan status
 xiaosuansuan status configured
-xiaosuansuan status voice
+xiaosuansuan status speech
 xiaosuansuan status camera
 xiaosuansuan status screen
 xiaosuansuan status motion
@@ -130,7 +130,7 @@ xiaosuansuan listen --timeout 60
 - 不带参数：持续输出完整句 ASR 结果，按 `Ctrl+C` 退出。
 - `--once`：获得一条识别结果后退出。
 - `--timeout`：到达指定秒数后退出。
-- ROS 2 模式订阅 `voice/asr`，不会重新加载 ASR 模型。
+- ROS 2 模式订阅 `speech/asr`，不会重新加载 ASR 模型。
 
 ## 5. 摄像机命令
 
@@ -397,8 +397,8 @@ xiaosuansuan input --key SPACE --timeout 30
 ## 9. 常用组合示例
 
 ```bash
-# 确认 ROS 2 Voice 节点是否正常
-xiaosuansuan --json status voice
+# 确认 ROS 2 Speech 节点是否正常
+xiaosuansuan --json status speech
 
 # 播报并显示表情
 xiaosuansuan expression happy --duration 1

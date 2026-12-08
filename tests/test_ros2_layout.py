@@ -45,9 +45,14 @@ class Ros2LayoutTests(unittest.TestCase):
         package = ROOT / "ros2_ws" / "src" / "acir_robot_xss_ros2"
         setup = (package / "setup.py").read_text(encoding="utf-8")
         module = package / "acir_robot_xss_ros2"
-        for name in ("voice", "camera", "screen", "motion", "input", "robot_state"):
+        for name in ("speech", "camera", "screen", "motion", "input", "robot_state"):
             self.assertTrue((module / f"{name}_node.py").is_file())
             self.assertIn(f'"{name}_node = ', setup)
+        self.assertFalse((module / "voice_node.py").exists())
+        self.assertFalse(
+            (ROOT / "ros2_ws" / "src" / "acir_robot_xss_interfaces" /
+             "msg" / "VoiceStatus.msg").exists()
+        )
 
     def test_cli_has_configurable_direct_and_ros2_clients(self):
         config = (ROOT / "configs" / "cli" / "config.yaml").read_text(encoding="utf-8")

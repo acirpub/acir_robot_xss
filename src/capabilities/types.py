@@ -37,6 +37,17 @@ class AsrResult:
 
 
 @dataclass(frozen=True)
+class AudioFrame:
+    sequence: int
+    timestamp: float
+    monotonic_time: float
+    samples: Any
+    sample_rate: int
+    channels: int
+    status: str = ""
+
+
+@dataclass(frozen=True)
 class InputEvent:
     """A normalized physical input event without application semantics."""
     source: str

@@ -71,13 +71,13 @@ class DialogueDecisionTests(unittest.TestCase):
     def test_cancelled_tts_is_a_normal_interruption(self):
         robot = self._interruptible_robot()
         robot.spoken_text_duration = 5
-        robot.voice_config = SimpleNamespace(max_speak_seconds=30)
+        robot.speech_config = SimpleNamespace(max_speak_seconds=30)
 
         class Task:
             done = True
             def wait(self, _timeout):
                 return SimpleNamespace(code=MODULE.Code.CANCELLED, message="Playback cancelled")
-        robot.voice = SimpleNamespace(speak=lambda _text: Task())
+        robot.speech = SimpleNamespace(speak=lambda _text: Task())
         robot.actions = SimpleNamespace(run=lambda _action, _angle=None, **_kwargs: None)
         robot._speech_task = None
         result = robot.perform(MODULE.Decision("测试播报", "neutral", "none"))

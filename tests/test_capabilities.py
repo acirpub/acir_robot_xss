@@ -10,12 +10,12 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from capabilities import Camera, CameraConfig, Motion, MotionConfig, JointConfig, JointTarget, Screen, Voice
+from capabilities import Camera, CameraConfig, Motion, MotionConfig, JointConfig, JointTarget, Screen
 from capabilities._support import DeviceLock
 from capabilities.types import CapabilityError, Code
 from capabilities.screen.display import _uniformly_scaled
-from capabilities.voice.vad.segmenter import Segmenter
-from capabilities.voice.text_normalizer import normalize
+from capabilities.speech.vad.segmenter import Segmenter
+from capabilities.speech.text_normalizer import normalize
 
 
 def until(predicate, timeout=3):
@@ -265,6 +265,30 @@ class FakeAudio:
     def close(self): self.closed = True
 
 
+class AudioCapabilityTests(unittest.TestCase):
+    def test_capture_is_broadcast_as_immutable_timestamped_pcm(self):
+        from capabilities import Audio, AudioConfig
+
+        backend = FakeAudio(None)
+        audio = Audio(
+            AudioConfig(sample_rate=16000, channels=2, channel_index=1),
+            backend_factory=lambda _: backend,
+        )
+        received_a, received_b = [], []
+        audio.start()
+        sub_a = audio.subscribe_capture(received_a.append)
+        sub_b = audio.subscribe_capture(received_b.append)
+        try:
+            backend.callback(np.ones((160, 2), np.float32), "")
+            until(lambda: received_a and received_b)
+            self.assertEqual(received_a[0].sequence, received_b[0].sequence)
+            self.assertEqual(received_a[0].sample_rate, 16000)
+            self.assertEqual(received_a[0].channels, 2)
+            self.assertFalse(received_a[0].samples.flags.writeable)
+        finally:
+            sub_a.close(); sub_b.close(); audio.close()
+
+
 class FakeASR:
     def __init__(self, _): self.started = threading.Event(); self.release = threading.Event(); self.block = False
     def recognize(self, audio):
@@ -291,113 +315,119 @@ class FakeTTS:
     def close(self): pass
 
 
-class VoiceTests(unittest.TestCase):
+class SpeechTests(unittest.TestCase):
     def setUp(self):
         from dataclasses import replace
-        from capabilities import VoiceConfig
-        from capabilities.voice.api import Voice
-        config = VoiceConfig('unused', 'unused', 'unused', check_interval=.01,
-                             window_seconds=.01, min_speech_seconds=.01, silence_seconds=.02)
-        self.asr, self.tts, self.audio = FakeASR(None), FakeTTS(None), FakeAudio(config)
-        self.voice = Voice(config, asr_factory=lambda _: self.asr, vad_factory=FakeVAD,
-                           tts_factory=lambda _: self.tts, audio_factory=lambda _: self.audio)
-        self.voice.start()
+        from capabilities import Audio, AudioConfig, Speech, SpeechConfig
+        config = SpeechConfig('unused', 'unused', 'unused', check_interval=.01,
+                              window_seconds=.01, min_speech_seconds=.01,
+                              silence_seconds=.02)
+        self.asr, self.tts, self.backend = FakeASR(None), FakeTTS(None), FakeAudio(config)
+        self.audio = Audio(AudioConfig(), backend_factory=lambda _: self.backend)
+        self.speech = Speech(self.audio, config, asr_factory=lambda _: self.asr,
+                             vad_factory=FakeVAD, tts_factory=lambda _: self.tts)
+        self.speech.start()
+
     def tearDown(self):
-        self.asr.release.set(); self.tts.release.set(); self.voice.close()
+        self.asr.release.set(); self.tts.release.set(); self.speech.close()
+
     def feed(self):
-        self.audio.callback(np.ones((160, 1), np.float32))
-        self.audio.callback(np.zeros((160, 1), np.float32))
-        self.audio.callback(np.zeros((160, 1), np.float32))
+        self.backend.callback(np.ones((160, 1), np.float32), "")
+        self.backend.callback(np.zeros((160, 1), np.float32), "")
+        self.backend.callback(np.zeros((160, 1), np.float32), "")
 
     def test_asr_shared_and_disable_inflight_result(self):
         a, b = [], []
-        self.voice.subscribe_asr(a.append); self.voice.subscribe_asr(b.append)
+        self.speech.subscribe_asr(a.append); self.speech.subscribe_asr(b.append)
         self.asr.block = True
         self.feed(); self.assertTrue(self.asr.started.wait(2))
-        self.voice.set_asr_enabled(False); self.asr.release.set()
+        self.speech.set_asr_enabled(False); self.asr.release.set()
         time.sleep(.1)
         self.assertEqual(a, []); self.assertEqual(b, [])
-        self.voice.set_asr_enabled(True); self.feed()
+        self.speech.set_asr_enabled(True); self.feed()
         until(lambda: a and b)
         self.assertEqual(a[0].utterance_id, b[0].utterance_id)
 
     def test_busy_and_cancel_does_not_release_while_synthesis_active(self):
         self.tts.block = True
-        task = self.voice.speak('你好')
+        task = self.speech.speak('hello')
         self.assertTrue(self.tts.started.wait(2))
         task.cancel()
         with self.assertRaises(TimeoutError): task.wait(.02)
-        with self.assertRaises(CapabilityError): self.voice.speak('再见')
+        with self.assertRaises(CapabilityError): self.speech.speak('again')
         self.tts.release.set()
         self.assertEqual(task.wait(2).code, Code.CANCELLED)
-        self.assertEqual(self.audio.played, [])
-        self.assertEqual(self.voice.get_status()['asr_state'], 'LISTENING')
+        self.assertEqual(self.backend.played, [])
+        self.assertEqual(self.speech.get_status()['asr_state'], 'LISTENING')
 
     def test_failure_cleans_gate_but_does_not_reenable_disabled_asr(self):
-        self.voice.set_asr_enabled(False)
+        self.speech.set_asr_enabled(False)
         self.tts.fail = True
-        self.assertEqual(self.voice.speak('你好').wait(2).code, Code.DEVICE_ERROR)
-        self.assertEqual(self.voice.get_status()['asr_state'], 'DISABLED')
-        self.assertEqual(self.voice.get_status()['speak_state'], 'IDLE')
+        self.assertEqual(self.speech.speak('hello').wait(2).code, Code.DEVICE_ERROR)
+        self.assertEqual(self.speech.get_status()['asr_state'], 'DISABLED')
+        self.assertEqual(self.speech.get_status()['speak_state'], 'IDLE')
 
     def test_success_waits_for_playback(self):
-        task = self.voice.speak('你好')
+        task = self.speech.speak('hello')
         self.assertEqual(task.wait(2).code, Code.OK)
-        self.assertEqual(len(self.audio.played), 1)
+        self.assertEqual(len(self.backend.played), 1)
 
     def test_configured_voice_is_forwarded_and_unknown_voice_is_rejected(self):
         from dataclasses import replace
-        self.voice.close()
-        self.voice.config = replace(self.voice.config, voices=("zf_001", "zm_010"))
-        self.voice.start()
-        self.assertEqual(self.voice.speak('你好', voice="zm_010").wait(2).code, Code.OK)
-        self.assertEqual(self.voice.get_capabilities()["voices"], ["zf_001", "zm_010"])
+        self.speech.close()
+        self.speech.config = replace(self.speech.config, voices=("zf_001", "zm_010"))
+        self.speech.start()
+        self.assertEqual(self.speech.speak('hello', voice="zm_010").wait(2).code, Code.OK)
+        self.assertEqual(self.speech.get_capabilities()["voices"], ["zf_001", "zm_010"])
         with self.assertRaises(CapabilityError) as exc:
-            self.voice.speak('你好', voice="absent")
+            self.speech.speak('hello', voice="absent")
         self.assertEqual(exc.exception.code, Code.UNSUPPORTED)
 
     def test_close_and_restart_resets_workers_and_preserves_asr_setting(self):
-        self.voice.close()
-        self.voice.start()
-        self.assertEqual(self.voice.get_status()['asr_state'], 'LISTENING')
-        self.voice.set_asr_enabled(False)
-        self.voice.close(); self.voice.start()
-        self.assertEqual(self.voice.get_status()['asr_state'], 'DISABLED')
+        self.speech.close()
+        self.speech.start()
+        self.assertEqual(self.speech.get_status()['asr_state'], 'LISTENING')
+        self.speech.set_asr_enabled(False)
+        self.speech.close(); self.speech.start()
+        self.assertEqual(self.speech.get_status()['asr_state'], 'DISABLED')
 
     def test_asr_only_does_not_initialize_missing_tts(self):
         from dataclasses import replace
-        self.voice.close()
-        self.voice.config = replace(self.voice.config, enable_tts=False)
+        self.speech.close()
+        self.speech.config = replace(self.speech.config, enable_tts=False)
         def fail(_): raise AssertionError('Disabled TTS must not initialize')
-        a, b, _, d = self.voice._factories
-        self.voice._factories = (a, b, fail, d)
-        self.voice.start()
+        a, b, _ = self.speech._factories
+        self.speech._factories = (a, b, fail)
+        self.speech.start()
         with self.assertRaises(CapabilityError) as exc:
-            self.voice.speak('你好')
+            self.speech.speak('hello')
         self.assertEqual(exc.exception.code, Code.UNSUPPORTED)
 
     def test_tts_only_does_not_initialize_asr_vad_or_input_stream(self):
         from dataclasses import replace
-        self.voice.close()
-        self.voice.config = replace(self.voice.config, enable_asr=False)
+        from capabilities import Audio, AudioConfig
+        self.speech.close()
+        self.speech.config = replace(self.speech.config, enable_asr=False)
         def fail(_): raise AssertionError('Disabled ASR/VAD must not initialize')
-        _, _, tts, audio = self.voice._factories
-        self.audio.callback = None
-        self.voice._factories = (fail, fail, tts, audio)
-        self.voice.start()
-        self.assertIsNone(self.audio.callback)
-        self.assertEqual(self.voice.get_status()['asr_state'], 'UNAVAILABLE')
-        self.assertEqual(self.voice.speak('浣犲ソ').wait(2).code, Code.OK)
+        _, _, tts = self.speech._factories
+        self.backend.callback = None
+        self.audio = Audio(AudioConfig(capture_enabled=False),
+                           backend_factory=lambda _: self.backend)
+        self.speech.audio = self.audio
+        self.speech._factories = (fail, fail, tts)
+        self.speech.start()
+        self.assertIsNone(self.backend.callback)
+        self.assertEqual(self.speech.get_status()['asr_state'], 'UNAVAILABLE')
+        self.assertEqual(self.speech.speak('hello').wait(2).code, Code.OK)
 
     def test_disabled_during_speech_stays_disabled_after_success(self):
         self.tts.block = True
-        task = self.voice.speak('你好')
+        task = self.speech.speak('hello')
         self.assertTrue(self.tts.started.wait(2))
-        self.voice.set_asr_enabled(False)
+        self.speech.set_asr_enabled(False)
         self.tts.release.set()
         self.assertEqual(task.wait(2).code, Code.OK)
-        self.assertEqual(self.voice.get_status()['asr_state'], 'DISABLED')
-
+        self.assertEqual(self.speech.get_status()['asr_state'], 'DISABLED')
 
 class FakeDisplay:
     def __init__(self, _): self.frames = []; self.closed = False

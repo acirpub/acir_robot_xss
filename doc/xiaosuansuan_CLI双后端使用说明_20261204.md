@@ -37,7 +37,7 @@ xiaosuansuan move head left 20
 
 ## 两种后端的区别
 
-- `direct`：每条命令按需创建原生 Voice、Camera、Screen、Motion 或 Input 实例，适合硬件调试和没有 ROS 2 的环境。
+- `direct`：每条命令按需创建原生 Speech、Camera、Screen、Motion 或 Input 实例，适合硬件调试和没有 ROS 2 的环境。
 - `ros2`：命令通过 Service、Action 和 Topic 调用常驻节点，不重复加载语音模型、不重复打开硬件，适合机器人正常运行。
 
 ROS 2 模式必须先启动节点。可以双击桌面的“启动小算算 ROS 2”，也可以执行：

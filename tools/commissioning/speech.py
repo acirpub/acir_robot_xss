@@ -11,13 +11,19 @@ class AnnouncementError(RuntimeError):
 
 
 class SpeechPrompter:
-    def __init__(self, root, *, config=None, engine_factory=None, audio_factory=None, normalizer=None):
+    def __init__(self, root, *, config=None, audio_config=None, engine_factory=None,
+                 audio_factory=None, normalizer=None):
         self.root = Path(root)
         if config is None:
-            from acir_robot_xss.capabilities import VoiceConfig
+            from acir_robot_xss.capabilities import SpeechConfig
             from acir_robot_xss.capabilities._support import config_path
-            config = VoiceConfig.from_yaml(config_path("voice"))
+            config = SpeechConfig.from_yaml(config_path("speech"))
+        if audio_config is None:
+            from acir_robot_xss.capabilities import AudioConfig
+            from acir_robot_xss.capabilities._support import config_path
+            audio_config = AudioConfig.from_yaml(config_path("audio"))
         self.config = config
+        self.audio_config = audio_config
         self._engine_factory, self._audio_factory = engine_factory, audio_factory
         self._normalizer = normalizer
         self._engine = None
@@ -27,22 +33,22 @@ class SpeechPrompter:
     def say(self, text, *, wav_path=None):
         normalize = self._normalizer
         if normalize is None:
-            from acir_robot_xss.capabilities.voice.text_normalizer import normalize
+            from acir_robot_xss.capabilities.speech.text_normalizer import normalize
         with self._lock:
             if self._closed:
                 raise AnnouncementError('Speech prompter is closed')
             player = None
             try:
                 if self._audio_factory is None:
-                    from acir_robot_xss.capabilities.voice.audio import AudioDevices
+                    from acir_robot_xss.capabilities.audio.devices import AudioDevices
                     audio_factory = AudioDevices
                 else:
                     audio_factory = self._audio_factory
-                player = audio_factory(self.config)
+                player = audio_factory(self.audio_config)
                 player.reserve()
                 if self._engine is None:
                     if self._engine_factory is None:
-                        from acir_robot_xss.capabilities.voice.tts.easy_tts import EasyTTS
+                        from acir_robot_xss.capabilities.speech.tts.easy_tts import EasyTTS
                         self._engine = EasyTTS(
                             self.config.tts_config,
                             voice=self.config.voice,
@@ -74,7 +80,7 @@ class SpeechPrompter:
             except Exception as exc:
                 raise AnnouncementError(f'语音提示失败，未开始后续测试动作：{exc}') from exc
             finally:
-                # Release audio before a Voice test opens its own input/output.
+                # Release audio before another Audio capability opens the device.
                 if player is not None:
                     player.close()
 

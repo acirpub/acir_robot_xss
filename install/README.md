@@ -1,6 +1,6 @@
 # Conda独立环境安装
 
-安装原生 Camera、Screen、Motion、Voice 能力及测试工具，不需要ROS2。使用新的 `acir_robot_xss` conda环境，Python 3.12；不克隆或继承 `robot_sys`，不修改base及其他应用的包，也不自动修改机器人启动入口。
+安装原生 Camera、Screen、Motion、Speech 能力及测试工具，不需要ROS2。使用新的 `acir_robot_xss` conda环境，Python 3.12；不克隆或继承 `robot_sys`，不修改base及其他应用的包，也不自动修改机器人启动入口。
 
 2026-11-20已在120实际创建 `/home/acir/anaconda3/envs/acir_robot_xss` 并验证通过：torch/torchaudio2.7.1、CUDA12.6、GPU ASR、Silero VAD、中文TTS合成、29个模型文件哈希、40项自动测试及 `pip check`。TTS生成约3.87秒WAV，未播放；未驱动硬件。
 
@@ -77,6 +77,6 @@ conda run --no-capture-output -n acir_robot_xss python ~/acir_robot_xss/tools/co
 - `verify_environment.py`：设备无动作验证：环境隔离、GPU、本地模型哈希、ASR、VAD、TTS合成WAV。
 - `SHA256SUMS`：安装文件和TTS包校验值。
 
-TTS wheel不包含Kokoro权重；权重位于 `src/capabilities/voice/tts/models/zh`。适配器只用本地中文核心，不需要额外下载spaCy语言模型，但仍需要spaCy包及Kokoro声明的前端依赖。此包是内部快照，非上游新版本；对外再分发前核对原包和模型授权。
+TTS wheel不包含Kokoro权重；权重位于 `src/capabilities/speech/tts/models/zh`。适配器只用本地中文核心，不需要额外下载spaCy语言模型，但仍需要spaCy包及Kokoro声明的前端依赖。此包是内部快照，非上游新版本；对外再分发前核对原包和模型授权。
 
 验证结果保存在 `test_results/standalone_environment.json`、`standalone_tts.wav`，Conda安装日志为 `test_results/conda_install.log`。旧 `.venv-clean` 是上一阶段的venv验证环境，保留作对照，当前安装方案已采用conda。

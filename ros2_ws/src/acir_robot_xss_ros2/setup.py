@@ -17,7 +17,7 @@ setup(
     description="ROS 2 adapters for ACIR XSS native capabilities",
     license="Apache-2.0",
     entry_points={"console_scripts": [
-        "voice_node = acir_robot_xss_ros2.voice_node:main",
+        "speech_node = acir_robot_xss_ros2.speech_node:main",
         "camera_node = acir_robot_xss_ros2.camera_node:main",
         "screen_node = acir_robot_xss_ros2.screen_node:main",
         "motion_node = acir_robot_xss_ros2.motion_node:main",

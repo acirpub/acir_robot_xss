@@ -28,7 +28,9 @@ class SpeechTests(unittest.TestCase):
             def play(self,*args):events.append('play_finished')
             def close(self):events.append('audio_close')
         config=SimpleNamespace(tts_config='unused',max_speak_seconds=10,voice='test')
-        return SpeechPrompter('.',config=config,engine_factory=Engine,audio_factory=Audio,normalizer=lambda s:s)
+        return SpeechPrompter('.', config=config, audio_config=SimpleNamespace(),
+                              engine_factory=Engine, audio_factory=Audio,
+                              normalizer=lambda s:s)
 
     def test_model_reused_audio_released_after_each_completed_prompt(self):
         speaker=self.speaker()
@@ -49,12 +51,12 @@ class SpeechTests(unittest.TestCase):
 
     def test_default_configuration_comes_from_central_configs(self):
         root = Path(__file__).resolve().parents[1]
-        expected = yaml.safe_load((root/'configs/voice/config.yaml').read_text(encoding='utf-8'))
+        expected = yaml.safe_load((root/'configs/speech/config.yaml').read_text(encoding='utf-8'))
         speaker = SpeechPrompter(root)
         try:
             self.assertEqual(speaker.config.voice, expected['voice'])
             self.assertEqual(tuple(speaker.config.voices), tuple(expected['voices']))
-            self.assertTrue(Path(speaker.config.tts_config).samefile(root/'configs/voice/tts.yaml'))
+            self.assertTrue(Path(speaker.config.tts_config).samefile(root/'configs/speech/tts.yaml'))
         finally:
             speaker.close()
 
@@ -73,10 +75,11 @@ class SpeechTests(unittest.TestCase):
             voice='zm_010',voices=('zf_001','zm_010'),
         )
         with patch(
-            'acir_robot_xss.capabilities.voice.tts.easy_tts.EasyTTS',
+            'acir_robot_xss.capabilities.speech.tts.easy_tts.EasyTTS',
             side_effect=lambda path,**kwargs:events.append((path,kwargs)) or Engine(),
         ):
-            speaker=SpeechPrompter('.',config=config,audio_factory=Audio,normalizer=lambda s:s)
+            speaker=SpeechPrompter('.', config=config, audio_config=SimpleNamespace(),
+                                   audio_factory=Audio, normalizer=lambda s:s)
             try:speaker.say('test')
             finally:speaker.close()
         self.assertEqual(events,[('tts.yaml',{'voice':'zm_010','voices':('zf_001','zm_010')})])

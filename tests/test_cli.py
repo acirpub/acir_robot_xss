@@ -31,6 +31,12 @@ class CliTests(unittest.TestCase):
         self.assertEqual(args.text, "你好")
         self.assertEqual(args.voice, "zf_002")
 
+    def test_status_uses_audio_and_speech_module_names(self):
+        self.assertEqual(build_parser().parse_args(["status", "audio"]).module, "audio")
+        self.assertEqual(build_parser().parse_args(["status", "speech"]).module, "speech")
+        with self.assertRaises(SystemExit):
+            build_parser().parse_args(["status", "voice"])
+
     def test_parser_motion_head(self):
         args = build_parser().parse_args(["move", "head", "left", "30"])
         self.assertEqual(args.move_action, "head")

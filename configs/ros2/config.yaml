@@ -8,7 +8,7 @@ ros2:
   # Robot deployments can point this at their isolated capability environment.
   python_executable: /home/acir/miniconda3/envs/acir_robot_xss/bin/python
   nodes:
-    voice: true
+    speech: true
     camera: true
     screen: true
     motion: true

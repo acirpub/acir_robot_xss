@@ -13,7 +13,7 @@ OLD_PID_FILE="$STATE_DIR/robot_launch.pid"
 LOG_FILE="$STATE_DIR/robot_launch.log"
 CONFIG_DIR="${ACIR_ROBOT_XSS_CONFIG_DIR:-$PROJECT_DIR/configs}"
 CONFIG_FILE="${ACIR_ROBOT_XSS_ROS2_CONFIG:-$CONFIG_DIR/ros2/config.yaml}"
-KNOWN_NODES=(voice camera screen motion input robot_state)
+KNOWN_NODES=(speech camera screen motion input robot_state)
 
 notify() {
     if command -v notify-send >/dev/null 2>&1; then

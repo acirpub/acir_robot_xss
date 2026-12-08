@@ -19,11 +19,11 @@ def main():
     import numpy as np
     import torch
     import cv2, serial, sounddevice
-    from acir_robot_xss.capabilities import Camera, Screen, Motion, Voice, VoiceConfig
-    from acir_robot_xss.capabilities.voice.asr.paraformer import Paraformer
-    from acir_robot_xss.capabilities.voice.vad.detector import Silero
-    from acir_robot_xss.capabilities.voice.tts.easy_tts import EasyTTS
-    from acir_robot_xss.capabilities.voice.text_normalizer import normalize
+    from acir_robot_xss.capabilities import Camera, Screen, Motion, Speech, SpeechConfig
+    from acir_robot_xss.capabilities.speech.asr.paraformer import Paraformer
+    from acir_robot_xss.capabilities.speech.vad.detector import Silero
+    from acir_robot_xss.capabilities.speech.tts.easy_tts import EasyTTS
+    from acir_robot_xss.capabilities.speech.text_normalizer import normalize
     assert not site.ENABLE_USER_SITE, 'User site packages must be disabled'
     foreign=[p for p in sys.path if 'site-packages' in p and not Path(p).resolve().is_relative_to(Path(sys.prefix).resolve())]
     assert not foreign, f'Foreign site-packages: {foreign}'
@@ -73,19 +73,20 @@ def main():
     report['verified_model_files']=verified
     report['optional_models_not_installed']=optional_missing
     start=time.monotonic()
-    engine=Paraformer(ROOT/'configs/voice/asr.yaml')
+    engine=Paraformer(ROOT/'configs/speech/asr.yaml')
     try:
-        with wave.open(str(ROOT/'src/capabilities/voice/asr/models/paraformer/example/asr_example.wav'),'rb') as f:
+        with wave.open(str(ROOT/'src/capabilities/speech/asr/models/paraformer/example/asr_example.wav'),'rb') as f:
             rate=f.getframerate(); audio=np.frombuffer(f.readframes(f.getnframes()),np.int16).astype(np.float32)/32768
         text=engine.recognize(audio)
         assert text, 'ASR returned no text'
         report['asr']=dict(text=text,seconds=time.monotonic()-start,device=str(engine.engine.device))
     finally:engine.close()
-    vad=Silero(ROOT/'configs/voice/vad.yaml')
+    vad=Silero(ROOT/'configs/speech/vad.yaml')
     try:report['vad_detected_speech']=vad.speech(audio,rate)
     finally:vad.close()
-    voice_config=VoiceConfig.from_yaml(ROOT/'configs/voice/config.yaml')
-    tts=EasyTTS(voice_config.tts_config, voice=voice_config.voice, voices=voice_config.voices)
+    speech_config=SpeechConfig.from_yaml(ROOT/'configs/speech/config.yaml')
+    tts=EasyTTS(speech_config.tts_config, voice=speech_config.voice,
+                voices=speech_config.voices)
     try:
         samples,sr=tts.synthesize(normalize('您好，这是独立环境测试。今天十点二摄氏度。'),'zf_001')
         assert len(samples)>0 and np.isfinite(samples).all()

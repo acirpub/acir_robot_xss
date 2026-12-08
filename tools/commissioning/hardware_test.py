@@ -11,8 +11,8 @@ import sys
 import numpy as np
 from acir_robot_xss.capabilities import Camera, CameraConfig, Screen, ScreenConfig, Motion, MotionConfig, JointTarget
 from acir_robot_xss.capabilities._support import config_path
-from acir_robot_xss.capabilities.voice.asr.paraformer import Paraformer
-from acir_robot_xss.capabilities.voice.tts.easy_tts import EasyTTS
+from acir_robot_xss.capabilities.speech.asr.paraformer import Paraformer
+from acir_robot_xss.capabilities.speech.tts.easy_tts import EasyTTS
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -195,10 +195,10 @@ def motion_test():
 
 
 def asr_test():
-    config=ROOT/'src/capabilities/voice/asr/config.yaml'
+    config=ROOT/'configs/speech/asr.yaml'
     engine=Paraformer(config)
     try:
-        path=ROOT/'src/capabilities/voice/asr/models/paraformer/example/asr_example.wav'
+        path=ROOT/'src/capabilities/speech/asr/models/paraformer/example/asr_example.wav'
         with wave.open(str(path),'rb') as f:
             sr=f.getframerate();channels=f.getnchannels();width=f.getsampwidth();audio=f.readframes(f.getnframes())
         if sr!=16000 or width!=2:raise RuntimeError('Unexpected reference WAV format')

@@ -11,7 +11,7 @@ def build_parser():
     sub.add_parser("capabilities", help="读取配置并列出机器人能力")
     status = sub.add_parser("status", help="查看配置或启动单个模块检查状态")
     status.add_argument("module", nargs="?", default="configured",
-                        choices=["configured", "voice", "camera", "screen", "motion", "input"])
+                        choices=["configured", "audio", "speech", "camera", "screen", "motion", "input"])
 
     say = sub.add_parser("say", help="直接加载 TTS 并播放文字")
     say.add_argument("text")

@@ -7,8 +7,9 @@ capabilities:
   left_arm_dof: 2
   right_arm_dof: 2
 configs:
+  audio: ../audio/N2601.yaml
   camera: ../camera/N2601.yaml
   input: ../input/N2601.yaml
   motion: ../motion/N2601.yaml
   screen: ../screen/config.yaml
-  voice: ../voice/config.yaml
+  speech: ../speech/config.yaml

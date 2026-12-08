@@ -56,14 +56,14 @@ class Ros2Client(RobotClient):
 
     def capabilities(self):
         result = {}
-        for module in ("voice", "camera", "screen", "motion", "input"):
+        for module in ("speech", "camera", "screen", "motion", "input"):
             if self.runtime.nodes.get(module, True):
                 result[module] = self._capability(module)
         return result
 
     def status(self, module):
-        if module == "voice":
-            message = self.runtime.one_message(self.message_types.VoiceStatus, "voice/status")
+        if module == "speech":
+            message = self.runtime.one_message(self.message_types.SpeechStatus, "speech/status")
             return {name: getattr(message, name) for name in (
                 "lifecycle", "asr_state", "speak_state", "last_audio_age",
                 "dropped_blocks", "input_status", "last_error")}
@@ -90,7 +90,7 @@ class Ros2Client(RobotClient):
     def say(self, text, voice="", speed=1, timeout=120):
         action = self.action_types.Speak
         goal = action.Goal(text=text, voice=voice, speed=float(speed))
-        response = self.runtime.action(action, "voice/speak", goal, timeout)
+        response = self.runtime.action(action, "speech/speak", goal, timeout)
         if not response.success:
             raise CliError("EXECUTION_FAILED", response.message)
         return Result(Code.OK, response.message)
@@ -98,7 +98,7 @@ class Ros2Client(RobotClient):
     def listen(self, once=False, timeout=None, callback=print):
         def deliver(message):
             callback(message.text)
-        self.runtime.messages(self.message_types.AsrResult, "voice/asr", deliver, once, timeout)
+        self.runtime.messages(self.message_types.AsrResult, "speech/asr", deliver, once, timeout)
 
     @staticmethod
     def _frame(message, sequence=0):
