@@ -10,6 +10,7 @@ from launch_ros.actions import Node
 
 def _launch(context):
     path = Path(LaunchConfiguration("config_file").perform(context)).expanduser().resolve()
+    selected_node = LaunchConfiguration("node_name").perform(context).strip()
     data = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("ros2", {})
     namespace = str(data.get("namespace", "")).strip()
     domain_id = data.get("domain_id")
@@ -25,7 +26,11 @@ def _launch(context):
     ]
     if not data.get("enabled", True):
         return actions
-    for name in ("voice", "camera", "screen", "motion", "input", "robot_state"):
+    known_nodes = ("voice", "camera", "screen", "motion", "input", "robot_state")
+    if selected_node and selected_node != "all" and selected_node not in known_nodes:
+        raise ValueError(f"Unknown ROS 2 node_name: {selected_node}")
+    selected_nodes = known_nodes if selected_node in ("", "all") else (selected_node,)
+    for name in selected_nodes:
         if nodes.get(name, True):
             actions.append(Node(package="acir_robot_xss_ros2", executable=f"{name}_node",
                                 name=f"{name}_node",
@@ -40,5 +45,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("config_file", default_value=str(default),
                               description="Central ROS 2 adapter configuration"),
+        DeclareLaunchArgument("node_name", default_value="all",
+                              description="Node to start, or 'all' for every enabled node"),
         OpaqueFunction(function=_launch),
     ])

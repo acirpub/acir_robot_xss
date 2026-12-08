@@ -14,7 +14,7 @@
 系统依赖预先安装：
 
 ```bash
-sudo apt install build-essential libportaudio2 libsndfile1 libgl1 libglib2.0-0t64 x11-xserver-utils
+sudo apt install build-essential libportaudio2 libsndfile1 libgl1 libglib2.0-0t64 x11-xserver-utils mpv
 ```
 
 安装脚本不执行sudo，不安装系统包。Conda提供Python，不需要系统的python3-venv包。

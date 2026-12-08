@@ -8,3 +8,8 @@ monitor_index: 0
 fullscreen: true
 request_timeout: 5
 output_name: DP-0
+# mpv: native looping video playback with event-driven ASS text overlays.
+# Use auto to permit an OpenCV fallback, or opencv for the legacy per-frame
+# compositor (also required by bitmap icons).
+backend: mpv
+player_executable: mpv

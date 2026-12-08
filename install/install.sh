@@ -45,6 +45,7 @@ assert sys.version_info[:2] == (3,12), 'Validated installer requires Python 3.12
 for name in ('libportaudio.so.2','libsndfile.so.1','libGL.so.1','libglib-2.0.so.0'):
     ctypes.CDLL(name)
 assert shutil.which('xrandr'), 'Install x11-xserver-utils'
+assert shutil.which('mpv'), 'Install mpv for the low-CPU expression screen backend'
 PY
 "$P" -m pip install 'pip==25.1.1' 'setuptools==80.9.0' 'wheel==0.45.1'
 "$P" -m pip install 'torch==2.7.1' 'torchaudio==2.7.1' --index-url "$TORCH_INDEX"

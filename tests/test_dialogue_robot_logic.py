@@ -8,7 +8,10 @@ from types import SimpleNamespace
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("dialogue_robot_test", ROOT / "tests/dialogue_robot_test.py")
+SPEC = importlib.util.spec_from_file_location(
+    "direct_dialogue_robot",
+    ROOT / "examples/dialogue_robot/direct_dialogue_robot.py",
+)
 MODULE = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)

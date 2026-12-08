@@ -70,9 +70,14 @@ with screen:
     # 图标必须先注册到 catalog.yaml 的 icons。
 ```
 
-默认 monitor_index=0 只是普通电脑示例，机器人须配置其表情屏。
-Linux 可配置 output_name 精确匹配 X11 输出，缺失时失败，不落到另一块屏。
-OpenCV GUI 在独立线程运行，不能保证所有 GUI 平台后端均支持。嵌入 GUI 主线程的程序可注入 display_factory，后续实现主线程桥接。
+默认 `monitor_index=0` 只是普通电脑示例，机器人须配置其表情屏。Linux 可配置
+`output_name` 精确匹配 X11 输出，缺失时失败，不落到另一块屏。
+
+`configs/screen/config.yaml` 默认使用 `backend: mpv`：由 mpv 直接循环播放表情视频，
+Python 仅在表情或文字变化时通过 JSON IPC 更新播放器；顶部、底部文字使用 ASS OSD
+显示，不再逐帧执行 OpenCV 缩放和 PIL 合成。该模式要求系统安装 `mpv`。可设置
+`backend: auto` 在找不到 mpv 时记录警告并回退到 OpenCV，或设置 `backend: opencv`
+固定使用旧的逐帧合成后端；位图图标目前仍需 OpenCV 后端。
 
 ## 使用：运动
 
@@ -109,4 +114,15 @@ Voice、ASR、VAD、TTS 和热词配置统一位于 `configs/voice/`。模型通
 16k 采集、可配置输入通道选取，不暗中混合多麦克风；默认维持现有一声道输入。
 VAD 窗口和前置补偿不重复拼接当前音频，最终 ASR 包含完整语音段。
 TTS 权重已补齐，默认中文音色为 `zf_001`。`voices` 可配置 `zf_001` 至 `zf_005`、`zm_009` 至 `zm_013`，应用可通过 `Voice.get_capabilities()` 查询后传给 `Voice.speak()`。`local_chinese` 适配直接读取本地文件。
+
+## 对话应用示例
+
+`examples/dialogue_robot/` 提供两种实现：
+
+- `direct_dialogue_robot.py`：直接调用 Python 能力 API，适合单进程真机测试；
+- `ros2_dialogue_robot.py`：通过一个持久 ROS 2 客户端调用能力节点，不重复打开硬件。
+- `run_ros2_dialogue.sh`：加载 Conda、ROS 2 和工作空间环境后启动 ROS 2 对话示例。
+
+详细启动方式、环境变量、资源独占要求和动作白名单见
+`examples/dialogue_robot/README.md`。
 

@@ -11,6 +11,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Ros2LayoutTests(unittest.TestCase):
+    def test_dialogue_examples_are_outside_automated_tests(self):
+        example = ROOT / "examples" / "dialogue_robot"
+        self.assertTrue((example / "direct_dialogue_robot.py").is_file())
+        self.assertTrue((example / "ros2_dialogue_robot.py").is_file())
+        self.assertTrue((example / "run_ros2_dialogue.sh").is_file())
+        self.assertTrue((example / "dialogue_robot_config.yaml").is_file())
+        self.assertFalse((ROOT / "tests" / "dialogue_robot_test.py").exists())
+
     def test_ros_configuration_is_stable_and_not_ip_based(self):
         config = load_ros_config(ROOT / "configs" / "ros2" / "config.yaml")
         self.assertTrue(config.namespace.startswith("/xss_"))

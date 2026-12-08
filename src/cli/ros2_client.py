@@ -225,5 +225,8 @@ class Ros2Client(RobotClient):
         self.runtime.messages(self.message_types.InputEvent, "input/events", deliver,
                               once, timeout)
 
+    def cancel_active_actions(self):
+        return self.runtime.cancel_active_actions()
+
     def close(self):
         self.runtime.close()

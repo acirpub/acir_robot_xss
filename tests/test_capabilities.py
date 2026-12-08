@@ -410,6 +410,17 @@ class SizedFakeDisplay(FakeDisplay):
     def get_size(self): return (1280, 720)
 
 
+class FakePlayer:
+    def __init__(self, _):
+        self.opened = None; self.loaded = []; self.overlays = []; self.closed = False
+    def open(self, path): self.opened = path
+    def get_size(self): return (1024, 600)
+    def load(self, path): self.loaded.append(path)
+    def set_overlay(self, data, width, height): self.overlays.append((data, width, height))
+    def alive(self): return not self.closed
+    def close(self): self.closed = True
+
+
 class ScreenTests(unittest.TestCase):
     def test_qt_logical_pixel_fullscreen_geometry_is_recognized(self):
         self.assertTrue(_uniformly_scaled(1024, 600, 923, 541))
@@ -490,6 +501,26 @@ class ScreenTests(unittest.TestCase):
             self.assertTrue(screen.get_status()['ready'])
             self.assertEqual(screen.get_status()['expression'], 'neutral')
         finally: screen.close()
+
+    def test_mpv_backend_loads_video_and_updates_text_without_frame_composition(self):
+        from dataclasses import replace
+        player = FakePlayer(None)
+        config = replace(Screen().config, backend="mpv")
+        screen = Screen(config, player_factory=lambda _: player)
+        screen.start()
+        try:
+            self.assertEqual(screen.get_status()["backend"], "mpv")
+            screen.set_text("top", "正在聆听", duration=0, alignment="center")
+            self.assertIn("正在聆听", player.overlays[-1][0])
+            self.assertNotIn("Dialogue:", player.overlays[-1][0])
+            screen.set_expression("happy")
+            self.assertTrue(str(player.loaded[-1]).endswith("happy.mp4"))
+            screen.set_text("bottom", "短暂", duration=.04)
+            until(lambda: "bottom" not in screen._texts)
+            until(lambda: "短暂" not in player.overlays[-1][0])
+        finally:
+            screen.close()
+        self.assertTrue(player.closed)
 
 
 class LockTests(unittest.TestCase):

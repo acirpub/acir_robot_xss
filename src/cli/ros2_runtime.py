@@ -14,6 +14,7 @@ class Ros2Runtime:
         self.connect_timeout = float(connect_timeout)
         self.command_timeout = float(command_timeout)
         self._goals = []
+        self._goals_lock = threading.Lock()
         self._closed = False
 
         path = config_path("ros2")
@@ -121,7 +122,8 @@ class Ros2Runtime:
             )
             if not goal_handle.accepted:
                 raise CliError("EXECUTION_FAILED", f"ROS 2 action goal rejected: {name}")
-            self._goals.append(goal_handle)
+            with self._goals_lock:
+                self._goals.append(goal_handle)
             wrapped = self._wait_future(goal_handle.get_result_async(), timeout, name)
             return wrapped.result
         except KeyboardInterrupt:
@@ -132,9 +134,21 @@ class Ros2Runtime:
                     pass
             raise
         finally:
-            if goal_handle in self._goals:
-                self._goals.remove(goal_handle)
+            with self._goals_lock:
+                if goal_handle in self._goals:
+                    self._goals.remove(goal_handle)
             client.destroy()
+
+    def cancel_active_actions(self):
+        """Request cancellation for actions owned by this persistent client."""
+        with self._goals_lock:
+            goals = tuple(self._goals)
+        for goal in goals:
+            try:
+                goal.cancel_goal_async()
+            except Exception:
+                pass
+        return len(goals)
 
     def one_message(self, message_type, relative, timeout=None, qos=10):
         timeout = self.connect_timeout if timeout is None else float(timeout)
@@ -174,11 +188,7 @@ class Ros2Runtime:
         if self._closed:
             return
         self._closed = True
-        for goal in tuple(self._goals):
-            try:
-                goal.cancel_goal_async()
-            except Exception:
-                pass
+        self.cancel_active_actions()
         try:
             self.executor.remove_node(self.node)
             self.executor.shutdown(timeout_sec=1.0)
