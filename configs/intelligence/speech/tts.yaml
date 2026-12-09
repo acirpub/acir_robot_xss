@@ -1,0 +1,6 @@
+device: auto
+factory_kwargs: {}
+local_chinese: true
+model_root: "@package/intelligence/speech/tts/models/zh"
+sample_rate: 24000
+verified_local_models: true

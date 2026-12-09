@@ -28,14 +28,14 @@ class DialogueDecisionTests(unittest.TestCase):
         robot.listening_text = "正在聆听"
         robot.speaking_text = "正在说话"
 
-        class Screen:
+        class Display:
             def __init__(self):
                 self.calls = []
             def set_text(self, *args, **kwargs):
                 self.calls.append((args, kwargs))
             def set_expression(self, *_args, **_kwargs):
                 pass
-        robot.screen = Screen()
+        robot.display = Display()
         return robot
 
     def test_enter_pressed_cancels_current_tts_and_shows_listening(self):
@@ -51,8 +51,8 @@ class DialogueDecisionTests(unittest.TestCase):
         event = SimpleNamespace(event_type="pressed", input_id="enter", key_code="KEY_ENTER")
         robot._on_input(event)
         self.assertTrue(task.cancelled)
-        self.assertEqual(robot.screen.calls[-2][0][:2], ("top", "正在聆听"))
-        self.assertEqual(robot.screen.calls[-1][0][:2], ("bottom", ""))
+        self.assertEqual(robot.display.calls[-2][0][:2], ("top", "正在聆听"))
+        self.assertEqual(robot.display.calls[-1][0][:2], ("bottom", ""))
 
     def test_release_or_unbound_key_does_not_cancel_tts(self):
         robot = self._interruptible_robot()
@@ -82,8 +82,8 @@ class DialogueDecisionTests(unittest.TestCase):
         robot._speech_task = None
         result = robot.perform(MODULE.Decision("测试播报", "neutral", "none"))
         self.assertEqual(result.code, MODULE.Code.CANCELLED)
-        self.assertEqual(robot.screen.calls[-2][0][:2], ("top", "正在聆听"))
-        self.assertEqual(robot.screen.calls[-1][0][:2], ("bottom", ""))
+        self.assertEqual(robot.display.calls[-2][0][:2], ("top", "正在聆听"))
+        self.assertEqual(robot.display.calls[-1][0][:2], ("bottom", ""))
 
     def test_valid_decision(self):
         value = MODULE.parse_decision(

@@ -1,4 +1,4 @@
-from .commands import camera, input as input_command, motion, screen, speech, status
+from .commands import vision, input as input_command, motion, display, speech, status
 
 
 def dispatch(ctx):
@@ -8,9 +8,9 @@ def dispatch(ctx):
     if command in {"say", "listen"}:
         return speech.run(ctx)
     if command == "see":
-        return camera.run(ctx)
-    if command in {"screen", "expression"}:
-        return screen.run(ctx)
+        return vision.run(ctx)
+    if command in {"display", "expression"}:
+        return display.run(ctx)
     if command == "move":
         return motion.run(ctx)
     if command == "input":

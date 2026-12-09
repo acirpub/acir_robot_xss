@@ -1,0 +1,33 @@
+backend: buffalo_s
+max_detection_hz: 30
+detection_width: 640
+detection_height: 480
+# This path is resolved relative to the installed package, not the current directory.
+model_file: "@package/intelligence/perception/vision/face_detection/models/face_detection_yunet_2023mar.onnx"
+providers:
+  - CUDAExecutionProvider
+  - CPUExecutionProvider
+# Fail visibly instead of silently falling back to CPU.
+require_gpu: true
+score_threshold: 0.5
+nms_threshold: 0.3
+top_k: 5000
+# Used only by backend: buffalo_s. This is the same SCRFD detector used by the
+# old InsightFace FaceAnalysis(name="buffalo_s") path.
+buffalo_model_file: "~/.insightface/models/buffalo_s/det_500m.onnx"
+buffalo_input_width: 640
+buffalo_input_height: 640
+# The following options are used only when backend is opencv_haar.
+cascade_file: null
+scale_factor: 1.1
+min_neighbors: 5
+# Pixel size in the configured detection image.
+min_face_size: 48
+iou_threshold: 0.2
+confirm_hits: 1
+max_missed_frames: 8
+# 旧版直接使用当前帧检测框，不对人脸框叠加低通滤波。
+smoothing_alpha: 1.0
+# 与旧版一致，优先跟随最靠近画面中心的人脸。
+target_policy: nearest_center
+

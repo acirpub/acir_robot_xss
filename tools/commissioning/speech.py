@@ -15,7 +15,7 @@ class SpeechPrompter:
                  audio_factory=None, normalizer=None):
         self.root = Path(root)
         if config is None:
-            from acir_robot_xss.capabilities import SpeechConfig
+            from acir_robot_xss.intelligence import SpeechConfig
             from acir_robot_xss.capabilities._support import config_path
             config = SpeechConfig.from_yaml(config_path("speech"))
         if audio_config is None:
@@ -33,7 +33,7 @@ class SpeechPrompter:
     def say(self, text, *, wav_path=None):
         normalize = self._normalizer
         if normalize is None:
-            from acir_robot_xss.capabilities.speech.text_normalizer import normalize
+            from acir_robot_xss.intelligence.speech.text_normalizer import normalize
         with self._lock:
             if self._closed:
                 raise AnnouncementError('Speech prompter is closed')
@@ -48,7 +48,7 @@ class SpeechPrompter:
                 player.reserve()
                 if self._engine is None:
                     if self._engine_factory is None:
-                        from acir_robot_xss.capabilities.speech.tts.easy_tts import EasyTTS
+                        from acir_robot_xss.intelligence.speech.tts.easy_tts import EasyTTS
                         self._engine = EasyTTS(
                             self.config.tts_config,
                             voice=self.config.voice,

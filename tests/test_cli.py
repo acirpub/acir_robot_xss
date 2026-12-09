@@ -49,7 +49,7 @@ class CliTests(unittest.TestCase):
 
     def test_expression_alias(self):
         args = build_parser().parse_args(["expression", "happy"])
-        self.assertEqual(args.screen_action, "expression")
+        self.assertEqual(args.display_action, "expression")
 
     def test_version_is_hardware_free(self):
         output = StringIO()

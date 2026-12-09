@@ -23,7 +23,7 @@ class ModelManifestTests(unittest.TestCase):
             self.assertIs(type(model["required"]), bool)
             self.assertGreater(len(model["files"]), 0)
             for entry in model["files"]:
-                self.assertTrue(entry["path"].startswith("capabilities/"))
+                self.assertTrue(entry["path"].startswith(("capabilities/", "intelligence/")))
                 self.assertNotIn(entry["path"], paths)
                 paths.add(entry["path"])
                 path = (MANIFEST.parent / entry["path"]).resolve()

@@ -1,4 +1,4 @@
-"""Offline, non-actuating verification. Never opens camera, microphone, serial or playback."""
+"""Offline, non-actuating verification. Never opens vision, microphone, serial or playback."""
 import argparse
 import hashlib
 import json
@@ -19,19 +19,24 @@ def main():
     import numpy as np
     import torch
     import cv2, serial, sounddevice
-    from acir_robot_xss.capabilities import Camera, Screen, Motion, Speech, SpeechConfig
-    from acir_robot_xss.capabilities.speech.asr.paraformer import Paraformer
-    from acir_robot_xss.capabilities.speech.vad.detector import Silero
-    from acir_robot_xss.capabilities.speech.tts.easy_tts import EasyTTS
-    from acir_robot_xss.capabilities.speech.text_normalizer import normalize
+    import onnxruntime as ort
+    from acir_robot_xss.capabilities import Vision, Display, Motion
+    from acir_robot_xss.intelligence import Speech, SpeechConfig
+    from acir_robot_xss.intelligence.speech.asr.paraformer import Paraformer
+    from acir_robot_xss.intelligence.speech.vad.detector import Silero
+    from acir_robot_xss.intelligence.speech.tts.easy_tts import EasyTTS
+    from acir_robot_xss.intelligence.speech.text_normalizer import normalize
+    from acir_robot_xss.intelligence.perception.vision.face_detection import YuNetONNXDetector
     assert not site.ENABLE_USER_SITE, 'User site packages must be disabled'
     foreign=[p for p in sys.path if 'site-packages' in p and not Path(p).resolve().is_relative_to(Path(sys.prefix).resolve())]
     assert not foreign, f'Foreign site-packages: {foreign}'
     if args.device=='cuda':
         assert torch.cuda.is_available(), 'CUDA unavailable'
         assert torch.version.cuda=='12.6', f'Expected CUDA 12.6 wheel, got {torch.version.cuda}'
+        assert 'CUDAExecutionProvider' in ort.get_available_providers(), 'ONNX Runtime CUDA provider unavailable'
     report=dict(python=sys.version,prefix=sys.prefix,sys_path=sys.path,cuda=torch.version.cuda,
-                gpu=torch.cuda.get_device_name() if torch.cuda.is_available() else None,hardware_opened=False)
+                gpu=torch.cuda.get_device_name() if torch.cuda.is_available() else None,
+                onnx_providers=ort.get_available_providers(),hardware_opened=False)
     manifest=ROOT/'src/models_manifest.json'
     manifest_data=json.loads(manifest.read_text(encoding='utf-8'))
     assert manifest_data.get('schema_version')==1, 'Unsupported model manifest schema'
@@ -72,19 +77,23 @@ def main():
     report['verified_models']=len(models)-len(optional_missing)
     report['verified_model_files']=verified
     report['optional_models_not_installed']=optional_missing
+    face_detector=YuNetONNXDetector(require_gpu=args.device=='cuda',
+                                    providers=('CUDAExecutionProvider','CPUExecutionProvider'))
+    assert face_detector.detect(np.zeros((480,640,3),dtype=np.uint8))==(), 'Blank image produced a face'
+    report['face_detector']=dict(model=str(face_detector.model_file),providers=face_detector.providers)
     start=time.monotonic()
-    engine=Paraformer(ROOT/'configs/speech/asr.yaml')
+    engine=Paraformer(ROOT/'configs/intelligence/speech/asr.yaml')
     try:
-        with wave.open(str(ROOT/'src/capabilities/speech/asr/models/paraformer/example/asr_example.wav'),'rb') as f:
+        with wave.open(str(ROOT/'src/intelligence/speech/asr/models/paraformer/example/asr_example.wav'),'rb') as f:
             rate=f.getframerate(); audio=np.frombuffer(f.readframes(f.getnframes()),np.int16).astype(np.float32)/32768
         text=engine.recognize(audio)
         assert text, 'ASR returned no text'
         report['asr']=dict(text=text,seconds=time.monotonic()-start,device=str(engine.engine.device))
     finally:engine.close()
-    vad=Silero(ROOT/'configs/speech/vad.yaml')
+    vad=Silero(ROOT/'configs/intelligence/speech/vad.yaml')
     try:report['vad_detected_speech']=vad.speech(audio,rate)
     finally:vad.close()
-    speech_config=SpeechConfig.from_yaml(ROOT/'configs/speech/config.yaml')
+    speech_config=SpeechConfig.from_yaml(ROOT/'configs/intelligence/speech/config.yaml')
     tts=EasyTTS(speech_config.tts_config, voice=speech_config.voice,
                 voices=speech_config.voices)
     try:

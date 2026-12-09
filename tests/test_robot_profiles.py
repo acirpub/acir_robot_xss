@@ -7,10 +7,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from capabilities._support import config_path  # noqa: E402
-from capabilities.camera.api import CameraConfig  # noqa: E402
+from capabilities.vision.api import VisionConfig  # noqa: E402
 from capabilities.audio.api import AudioConfig  # noqa: E402
 from capabilities.motion.api import MotionConfig  # noqa: E402
-from capabilities.speech.api import SpeechConfig  # noqa: E402
+from intelligence.speech.api import SpeechConfig  # noqa: E402
 
 
 class RobotProfileTests(unittest.TestCase):
@@ -25,13 +25,14 @@ class RobotProfileTests(unittest.TestCase):
         profile = selector["profile"]
         self.assertIn(profile, {"N2601", "M2601"})
         self.assertEqual(config_path("audio").name, f"{profile}.yaml")
-        self.assertEqual(config_path("camera").name, f"{profile}.yaml")
+        self.assertEqual(config_path("vision").name, f"{profile}.yaml")
         self.assertEqual(config_path("input").name, f"{profile}.yaml")
         self.assertEqual(config_path("motion").name, f"{profile}.yaml")
+        self.assertEqual(config_path("display").name, "config.yaml")
         self.assertEqual(config_path("speech").name, "config.yaml")
 
     def test_motion_degree_values_are_converted_to_radians(self):
-        config = MotionConfig.from_yaml(ROOT / "configs" / "motion" / "N2601.yaml")
+        config = MotionConfig.from_yaml(ROOT / "configs" / "capabilities" / "motion" / "N2601.yaml")
         joints = {joint.name: joint for joint in config.joints}
         self.assertEqual(len(joints), 6)
         self.assertAlmostEqual(math.degrees(joints["head_pitch"].min_position), -35)
@@ -43,12 +44,12 @@ class RobotProfileTests(unittest.TestCase):
         self.assertAlmostEqual(math.degrees(config.settle_delta), 0.2)
         self.assertEqual(config.arrival_policy, "warn")
 
-    def test_m2601_uses_camera_zero_and_one_dof_arms(self):
-        camera = CameraConfig.from_yaml(ROOT / "configs" / "camera" / "M2601.yaml")
-        motion = MotionConfig.from_yaml(ROOT / "configs" / "motion" / "M2601.yaml")
+    def test_m2601_uses_vision_zero_and_one_dof_arms(self):
+        vision = VisionConfig.from_yaml(ROOT / "configs" / "capabilities" / "vision" / "M2601.yaml")
+        motion = MotionConfig.from_yaml(ROOT / "configs" / "capabilities" / "motion" / "M2601.yaml")
         names = {joint.name for joint in motion.joints}
-        self.assertEqual(camera.device, 0)
-        self.assertEqual(camera.backend, "v4l2")
+        self.assertEqual(vision.device, 0)
+        self.assertEqual(vision.backend, "v4l2")
         self.assertEqual(
             names,
             {"head_yaw", "head_pitch", "left_arm_swing", "right_arm_swing"},
@@ -63,11 +64,11 @@ class RobotProfileTests(unittest.TestCase):
             (ROOT / "configs" / "profiles" / "M2601.yaml").read_text(encoding="utf-8")
         )
         self.assertEqual(profile["series"], "M")
-        self.assertEqual(profile["capabilities"]["camera_type"], "standard")
+        self.assertEqual(profile["capabilities"]["vision_type"], "standard")
         self.assertEqual(profile["capabilities"]["rgb_camera_device"], 0)
         self.assertEqual(profile["capabilities"]["left_arm_dof"], 1)
         self.assertEqual(profile["capabilities"]["right_arm_dof"], 1)
-        for module in ("audio", "camera", "input", "motion", "screen", "speech"):
+        for module in ("audio", "vision", "input", "motion", "display", "speech"):
             path = (ROOT / "configs" / "profiles" / profile["configs"][module]).resolve()
             self.assertTrue(path.is_file(), f"Missing {module} config: {path}")
 
@@ -75,10 +76,10 @@ class RobotProfileTests(unittest.TestCase):
         import yaml
 
         speech = yaml.safe_load(
-            (ROOT / "configs" / "speech" / "config.yaml").read_text(encoding="utf-8")
+            (ROOT / "configs" / "intelligence" / "speech" / "config.yaml").read_text(encoding="utf-8")
         )
         tts = yaml.safe_load(
-            (ROOT / "configs" / "speech" / "tts.yaml").read_text(encoding="utf-8")
+            (ROOT / "configs" / "intelligence" / "speech" / "tts.yaml").read_text(encoding="utf-8")
         )
         self.assertEqual(speech["voice"], "zf_001")
         self.assertEqual(len(speech["voices"]), 10)
@@ -86,8 +87,8 @@ class RobotProfileTests(unittest.TestCase):
         self.assertNotIn("voices", tts)
 
     def test_split_audio_and_speech_configs_are_independently_loadable(self):
-        audio = AudioConfig.from_yaml(ROOT / "configs" / "audio" / "N2601.yaml")
-        speech = SpeechConfig.from_yaml(ROOT / "configs" / "speech" / "config.yaml")
+        audio = AudioConfig.from_yaml(ROOT / "configs" / "capabilities" / "audio" / "N2601.yaml")
+        speech = SpeechConfig.from_yaml(ROOT / "configs" / "intelligence" / "speech" / "config.yaml")
         self.assertTrue(audio.capture_enabled)
         self.assertEqual(audio.sample_rate, 16000)
         self.assertTrue(speech.enable_asr)

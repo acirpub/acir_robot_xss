@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from capabilities import GestureConfig, Gestures  # noqa: E402
-from capabilities.motion.policy import GesturePolicy  # noqa: E402
+from capabilities.motion.gestures.policy import GesturePolicy  # noqa: E402
 from capabilities.types import CapabilityError, Code, Result  # noqa: E402
 
 
@@ -235,7 +235,7 @@ class GestureTests(unittest.TestCase):
     def test_out_of_range_start_logs_error_but_allows_recovery(self):
         gestures, motion, _ = self.build(("head_pitch",))
         motion.positions["head_pitch"] = -1.1
-        with self.assertLogs("capabilities.motion.gestures", level="ERROR") as captured:
+        with self.assertLogs("capabilities.motion.gestures.api", level="ERROR") as captured:
             status = gestures._status("head_pitch")
         self.assertEqual(status.position, -1.1)
         self.assertIn("GESTURE_START_OUT_OF_RANGE", "\n".join(captured.output))

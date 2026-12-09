@@ -12,7 +12,7 @@ from capabilities.input import Input, InputConfig  # noqa: E402
 
 def main():
     parser = argparse.ArgumentParser(description="Print normalized robot input events")
-    parser.add_argument("--config", default=str(ROOT / "configs" / "input" / "N2601.yaml"))
+    parser.add_argument("--config", default=str(ROOT / "configs" / "capabilities" / "input" / "N2601.yaml"))
     args = parser.parse_args()
     config = InputConfig.from_yaml(args.config)
     with Input(config) as robot_input:

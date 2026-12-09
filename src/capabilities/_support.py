@@ -4,13 +4,16 @@ import logging
 import math
 import os
 from pathlib import Path
-import queue
 import sys
 import tempfile
 import threading
 import time
 import uuid
 from .types import CapabilityError, Code, Result
+try:  # Installed package: acir_robot_xss.capabilities
+    from ..runtime.events import EventBus as Events, Subscription
+except ImportError:  # Source-tree tests: capabilities and runtime are top-level
+    from runtime.events import EventBus as Events, Subscription
 
 log = logging.getLogger(__name__)
 
@@ -47,8 +50,6 @@ def config_path(module, filename="config.yaml"):
         candidates.append(candidate)
         if candidate.is_file():
             return candidate.resolve()
-        if filename != "config.yaml":
-            continue
         selector = root / "robot.yaml"
         if not selector.is_file():
             continue
@@ -62,7 +63,8 @@ def config_path(module, filename="config.yaml"):
         value = mappings.get(module) if isinstance(mappings, dict) else None
         if not isinstance(value, str) or not value:
             raise ValueError(f"Profile {profile} does not define configs.{module}")
-        candidate = relative_path(profile_path.parent, value)
+        mapped = relative_path(profile_path.parent, value)
+        candidate = mapped if filename == "config.yaml" else mapped.parent / filename
         candidates.append(candidate)
         if candidate.is_file():
             return candidate.resolve()
@@ -134,77 +136,6 @@ class DeviceLock:
             finally:
                 file.close()
                 self._owned.discard(self.identity)
-
-
-class Subscription:
-    def __init__(self, callback, capacity):
-        self.callback = callback
-        self.queue = queue.Queue(capacity)
-        self.stopped = threading.Event()
-        self.dropped = 0
-        self.thread = threading.Thread(target=self._run, daemon=True, name="capability-subscriber")
-        self.thread.start()
-
-    def push(self, value):
-        if self.stopped.is_set():
-            return
-        try:
-            self.queue.put_nowait(value)
-        except queue.Full:
-            try:
-                self.queue.get_nowait()
-            except queue.Empty:
-                pass
-            self.dropped += 1
-            try:
-                self.queue.put_nowait(value)
-            except queue.Full:
-                self.dropped += 1
-
-    def _run(self):
-        while not self.stopped.is_set():
-            try:
-                item = self.queue.get(timeout=.1)
-            except queue.Empty:
-                continue
-            try:
-                self.callback(item)
-            except Exception:
-                log.exception("Subscriber callback failed")
-
-    def close(self):
-        self.stopped.set()
-        if threading.current_thread() is not self.thread:
-            self.thread.join(timeout=1)
-
-    cancel = close
-
-
-class Events:
-    def __init__(self):
-        self._subscriptions = []
-        self._lock = threading.Lock()
-
-    def subscribe(self, callback, capacity=1):
-        if not callable(callback) or capacity < 1:
-            raise ValueError("Invalid subscription")
-        sub = Subscription(callback, capacity)
-        with self._lock:
-            self._subscriptions = [s for s in self._subscriptions if not s.stopped.is_set()]
-            self._subscriptions.append(sub)
-        return sub
-
-    def publish(self, value):
-        with self._lock:
-            subscribers = tuple(self._subscriptions)
-        for sub in subscribers:
-            sub.push(value)
-
-    def close(self):
-        with self._lock:
-            subscribers, self._subscriptions = self._subscriptions, []
-        for sub in subscribers:
-            sub.close()
 
 
 class Task:

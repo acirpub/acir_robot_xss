@@ -10,12 +10,12 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from capabilities import Camera, CameraConfig, Motion, MotionConfig, JointConfig, JointTarget, Screen
+from capabilities import Vision, VisionConfig, Motion, MotionConfig, JointConfig, JointTarget, Display
 from capabilities._support import DeviceLock
 from capabilities.types import CapabilityError, Code
-from capabilities.screen.display import _uniformly_scaled
-from capabilities.speech.vad.segmenter import Segmenter
-from capabilities.speech.text_normalizer import normalize
+from capabilities.display.backends.opencv import _uniformly_scaled
+from intelligence.speech.vad.segmenter import Segmenter
+from intelligence.speech.text_normalizer import normalize
 
 
 def until(predicate, timeout=3):
@@ -88,6 +88,19 @@ class MotionTests(unittest.TestCase):
         with self.assertRaises(CapabilityError):
             self.motion.set_positions([JointTarget('head_yaw', .2, .5)])
         self.assertEqual(self.bus.writes, [])
+
+    def test_stream_position_uses_fresh_cached_feedback_without_uart_preflight(self):
+        with self.motion._guard:
+            self.motion._positions['head_yaw'] = (
+                0.0, time.monotonic(), time.time()
+            )
+        self.motion._read = lambda name: (_ for _ in ()).throw(
+            CapabilityError(Code.DEVICE_ERROR, f'No fresh feedback: {name}'))
+        result = self.motion.set_stream_positions([
+            JointTarget('head_yaw', .2, .5)
+        ])
+        self.assertEqual(result.code, Code.OK)
+        self.assertEqual(len(self.bus.writes), 1)
 
     def test_missing_joint_rejected(self):
         with self.assertRaises(CapabilityError) as error:
@@ -205,24 +218,24 @@ class FakeCapture:
     def close(self): self.closed = True
 
 
-class CameraTests(unittest.TestCase):
+class VisionTests(unittest.TestCase):
     def test_single_capture_shared_subscribers_and_device_lock(self):
         created = []
         def factory(_):
             cap = FakeCapture(); created.append(cap); return cap
-        camera = Camera(CameraConfig(device=9876), capture_factory=factory)
+        vision = Vision(VisionConfig(device=9876), capture_factory=factory)
         a, b = [], []
-        camera.subscribe_frames(a.append); camera.subscribe_frames(b.append)
-        camera.start(); camera.start()
-        other = Camera(CameraConfig(device=9876), capture_factory=factory)
+        vision.subscribe_frames(a.append); vision.subscribe_frames(b.append)
+        vision.start(); vision.start()
+        other = Vision(VisionConfig(device=9876), capture_factory=factory)
         try:
             with self.assertRaises(CapabilityError): other.start()
             until(lambda: a and b)
             self.assertEqual(len(created), 1)
-            self.assertFalse(camera.get_latest_frame().image.flags.writeable)
-            self.assertEqual(camera.get_status()['width'], 32)
+            self.assertFalse(vision.get_latest_frame().image.flags.writeable)
+            self.assertEqual(vision.get_status()['width'], 32)
         finally:
-            camera.close()
+            vision.close()
         self.assertTrue(created[0].closed)
         other.start(); other.close()
 
@@ -232,12 +245,12 @@ class CameraTests(unittest.TestCase):
             calls.append(1)
             if len(calls) == 1: raise OSError('unplugged')
             return FakeCapture()
-        camera = Camera(CameraConfig(device=9877, reconnect_interval=.03), capture_factory=factory)
-        camera.start()
+        vision = Vision(VisionConfig(device=9877, reconnect_interval=.03), capture_factory=factory)
+        vision.start()
         try:
-            until(lambda: camera.get_status()['state'] == 'STREAMING')
+            until(lambda: vision.get_status()['state'] == 'STREAMING')
             self.assertGreaterEqual(len(calls), 2)
-        finally: camera.close()
+        finally: vision.close()
 
 
 class SegmentTests(unittest.TestCase):
@@ -318,7 +331,8 @@ class FakeTTS:
 class SpeechTests(unittest.TestCase):
     def setUp(self):
         from dataclasses import replace
-        from capabilities import Audio, AudioConfig, Speech, SpeechConfig
+        from capabilities import Audio, AudioConfig
+        from intelligence import Speech, SpeechConfig
         config = SpeechConfig('unused', 'unused', 'unused', check_interval=.01,
                               window_seconds=.01, min_speech_seconds=.01,
                               silence_seconds=.02)
@@ -451,105 +465,105 @@ class FakePlayer:
     def close(self): self.closed = True
 
 
-class ScreenTests(unittest.TestCase):
+class DisplayTests(unittest.TestCase):
     def test_qt_logical_pixel_fullscreen_geometry_is_recognized(self):
         self.assertTrue(_uniformly_scaled(1024, 600, 923, 541))
         self.assertFalse(_uniformly_scaled(1024, 600, 923, 500))
 
     def test_default_duration_and_text_alignment(self):
         from dataclasses import replace
-        display = FakeDisplay(None)
-        config = replace(Screen().config, default_text_duration=.04)
-        screen = Screen(config, display_factory=lambda _: display)
-        screen.start()
+        backend = FakeDisplay(None)
+        config = replace(Display().config, default_text_duration=.04)
+        display = Display(config, display_factory=lambda _: backend)
+        display.start()
         try:
-            screen.set_text('top', 'status', alignment='center')
-            self.assertEqual(screen._texts['top'][3], 'center')
-            until(lambda: 'top' not in screen._texts)
-            screen.set_text('top', 'persistent', duration=0, alignment='right')
+            display.set_text('top', 'status', alignment='center')
+            self.assertEqual(display._texts['top'][3], 'center')
+            until(lambda: 'top' not in display._texts)
+            display.set_text('top', 'persistent', duration=0, alignment='right')
             time.sleep(.06)
-            self.assertIn('top', screen._texts)
-            self.assertEqual(screen._texts['top'][3], 'right')
+            self.assertIn('top', display._texts)
+            self.assertEqual(display._texts['top'][3], 'right')
         finally:
-            screen.close()
+            display.close()
 
     def test_clear_text_removes_one_or_all_regions(self):
-        display = FakeDisplay(None)
-        screen = Screen(display_factory=lambda _: display)
-        screen.start()
+        backend = FakeDisplay(None)
+        display = Display(display_factory=lambda _: backend)
+        display.start()
         try:
-            screen.set_text('top', 'top', duration=0)
-            screen.set_text('bottom', 'bottom', duration=0)
-            screen.clear_text('top')
-            self.assertNotIn('top', screen._texts)
-            self.assertIn('bottom', screen._texts)
-            screen.clear_text('all')
-            self.assertEqual(screen._texts, {})
+            display.set_text('top', 'top', duration=0)
+            display.set_text('bottom', 'bottom', duration=0)
+            display.clear_text('top')
+            self.assertNotIn('top', display._texts)
+            self.assertIn('bottom', display._texts)
+            display.clear_text('all')
+            self.assertEqual(display._texts, {})
         finally:
-            screen.close()
+            display.close()
 
     def test_fullscreen_composes_at_detected_monitor_resolution(self):
-        display = SizedFakeDisplay(None)
-        screen = Screen(display_factory=lambda _: display)
-        screen.start()
+        backend = SizedFakeDisplay(None)
+        display = Display(display_factory=lambda _: backend)
+        display.start()
         try:
-            until(lambda: bool(display.frames))
-            self.assertEqual(display.frames[-1].shape[:2], (720, 1280))
-            self.assertEqual(screen.get_status()['render_size'], (1280, 720))
+            until(lambda: bool(backend.frames))
+            self.assertEqual(backend.frames[-1].shape[:2], (720, 1280))
+            self.assertEqual(display.get_status()['render_size'], (1280, 720))
         finally:
-            screen.close()
+            display.close()
 
     def test_layers_expiry_replacement_and_unknown_resource(self):
-        display = FakeDisplay(None)
-        screen = Screen(display_factory=lambda _: display)
-        screen.start()
+        backend = FakeDisplay(None)
+        display = Display(display_factory=lambda _: backend)
+        display.start()
         try:
-            screen.set_text('bottom', '你好', .05)
-            screen.set_text('bottom', '新内容', 0)
+            display.set_text('bottom', '你好', .05)
+            display.set_text('bottom', '新内容', 0)
             time.sleep(.1)
-            self.assertIn('bottom', screen._texts)
-            self.assertEqual(screen._texts['bottom'][0], ['新内容'])
-            screen.set_expression('happy')
-            self.assertIn('bottom', screen._texts)
-            with self.assertRaises(CapabilityError): screen.set_expression('absent')
-            self.assertEqual(screen.get_status()['expression'], 'happy')
-            with self.assertRaises(CapabilityError): screen.set_text('bottom', '字' * 2001)
-            self.assertEqual(screen._texts['bottom'][0], ['新内容'])
-            screen.set_text('bottom', '短暂', .04)
-            until(lambda: 'bottom' not in screen._texts)
-            self.assertTrue(display.frames)
-        finally: screen.close()
-        self.assertTrue(display.closed)
+            self.assertIn('bottom', display._texts)
+            self.assertEqual(display._texts['bottom'][0], ['新内容'])
+            display.set_expression('happy')
+            self.assertIn('bottom', display._texts)
+            with self.assertRaises(CapabilityError): display.set_expression('absent')
+            self.assertEqual(display.get_status()['expression'], 'happy')
+            with self.assertRaises(CapabilityError): display.set_text('bottom', '字' * 2001)
+            self.assertEqual(display._texts['bottom'][0], ['新内容'])
+            display.set_text('bottom', '短暂', .04)
+            until(lambda: 'bottom' not in display._texts)
+            self.assertTrue(backend.frames)
+        finally: display.close()
+        self.assertTrue(backend.closed)
 
     def test_unknown_icon_keeps_existing_layers_and_two_instances_conflict(self):
-        screen = Screen(display_factory=FakeDisplay)
-        screen.start()
+        display = Display(display_factory=FakeDisplay)
+        display.start()
         try:
-            other = Screen(display_factory=FakeDisplay)
+            other = Display(display_factory=FakeDisplay)
             with self.assertRaises(CapabilityError): other.start()
-            with self.assertRaises(CapabilityError): screen.set_icon('top_right', 'unknown')
-            self.assertTrue(screen.get_status()['ready'])
-            self.assertEqual(screen.get_status()['expression'], 'neutral')
-        finally: screen.close()
+            with self.assertRaises(CapabilityError): display.set_icon('top_right', 'unknown')
+            self.assertTrue(display.get_status()['ready'])
+            self.assertEqual(display.get_status()['expression'], 'neutral')
+        finally: display.close()
 
     def test_mpv_backend_loads_video_and_updates_text_without_frame_composition(self):
         from dataclasses import replace
         player = FakePlayer(None)
-        config = replace(Screen().config, backend="mpv")
-        screen = Screen(config, player_factory=lambda _: player)
-        screen.start()
+        config = replace(Display().config, backend="mpv")
+        display = Display(config, player_factory=lambda _: player)
+        display.start()
         try:
-            self.assertEqual(screen.get_status()["backend"], "mpv")
-            screen.set_text("top", "正在聆听", duration=0, alignment="center")
+            self.assertEqual(display.get_status()["backend"], "mpv")
+            display.set_text("top", "正在聆听", duration=0, alignment="center")
             self.assertIn("正在聆听", player.overlays[-1][0])
             self.assertNotIn("Dialogue:", player.overlays[-1][0])
-            screen.set_expression("happy")
+            display.set_expression("happy")
             self.assertTrue(str(player.loaded[-1]).endswith("happy.mp4"))
-            screen.set_text("bottom", "短暂", duration=.04)
-            until(lambda: "bottom" not in screen._texts)
+            display.set_text("bottom", "短暂", duration=.04)
+            until(lambda: "bottom" not in display._texts)
             until(lambda: "短暂" not in player.overlays[-1][0])
         finally:
-            screen.close()
+            display.close()
         self.assertTrue(player.closed)
 
 

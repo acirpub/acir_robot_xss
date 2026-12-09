@@ -5,13 +5,13 @@ import threading
 import time
 
 from ..capabilities._support import config_path, config_values
-from ..capabilities.camera import Camera, CameraConfig
+from ..capabilities.vision import Vision, VisionConfig
 from ..capabilities.input import Input, InputConfig
-from ..capabilities.motion import Gestures, Motion, MotionConfig
+from ..capabilities.motion import Gestures, JointTarget, Motion, MotionConfig
 from ..capabilities.audio import Audio, AudioConfig
-from ..capabilities.screen import Screen, ScreenConfig
-from ..capabilities.speech import Speech, SpeechConfig
-from ..capabilities.types import CapabilityError, Code, JointTarget
+from ..capabilities.display import Display, DisplayConfig
+from ..intelligence.speech import Speech, SpeechConfig
+from ..capabilities.types import CapabilityError, Code
 from .client import RobotClient
 
 
@@ -41,8 +41,8 @@ class DirectClient(RobotClient):
         motion = MotionConfig.from_yaml(config_path("motion"))
         audio = AudioConfig.from_yaml(config_path("audio"))
         speech = SpeechConfig.from_yaml(config_path("speech"))
-        _, catalog = config_values(ScreenConfig.from_yaml(config_path("screen")).catalog)
-        camera = CameraConfig.from_yaml(config_path("camera"))
+        _, catalog = config_values(DisplayConfig.from_yaml(config_path("display")).catalog)
+        vision = VisionConfig.from_yaml(config_path("vision"))
         input_config = InputConfig.from_yaml(config_path("input"))
         return {
             "motion": {j.name: {"min_deg": round(math.degrees(j.min_position), 3),
@@ -53,17 +53,17 @@ class DirectClient(RobotClient):
                       "channels": audio.channels},
             "speech": {"voices": list(speech.voices), "asr": "paraformer",
                        "tts": "easy_tts_server"},
-            "screen": {"expressions": list(catalog.get("expressions", {}))},
-            "camera": {"device": camera.device, "width": camera.width,
-                       "height": camera.height, "fps": camera.fps},
+            "display": {"expressions": list(catalog.get("expressions", {}))},
+            "vision": {"device": vision.device, "width": vision.width,
+                       "height": vision.height, "fps": vision.fps},
             "input": {"backend": input_config.backend, "inputs": sorted(set(input_config.controls.values()))},
         }
 
     def status(self, module):
         factories = {
             "audio": lambda: Audio(AudioConfig.from_yaml(config_path("audio"))),
-            "camera": lambda: Camera(CameraConfig.from_yaml(config_path("camera"))),
-            "screen": lambda: Screen(ScreenConfig.from_yaml(config_path("screen"))),
+            "vision": lambda: Vision(VisionConfig.from_yaml(config_path("vision"))),
+            "display": lambda: Display(DisplayConfig.from_yaml(config_path("display"))),
             "motion": lambda: Motion(MotionConfig.from_yaml(config_path("motion"))),
             "input": lambda: Input(InputConfig.from_yaml(config_path("input"))),
         }
@@ -74,7 +74,7 @@ class DirectClient(RobotClient):
             capability = self._open(Speech(audio, SpeechConfig.from_yaml(config_path("speech"))))
         else:
             capability = self._open(factories[module]())
-        if module == "camera":
+        if module == "vision":
             deadline = time.monotonic() + 3
             while time.monotonic() < deadline and capability.get_status()["width"] == 0:
                 time.sleep(.05)
@@ -104,8 +104,8 @@ class DirectClient(RobotClient):
         finally:
             subscription.close()
 
-    def camera_frame(self, timeout=5):
-        module = self._open(Camera(CameraConfig.from_yaml(config_path("camera"))))
+    def vision_frame(self, timeout=5):
+        module = self._open(Vision(VisionConfig.from_yaml(config_path("vision"))))
         deadline = time.monotonic() + timeout
         while True:
             try:
@@ -115,8 +115,8 @@ class DirectClient(RobotClient):
                     raise
                 time.sleep(.05)
 
-    def camera_frames(self, timeout=5):
-        module = self._open(Camera(CameraConfig.from_yaml(config_path("camera"))))
+    def vision_frames(self, timeout=5):
+        module = self._open(Vision(VisionConfig.from_yaml(config_path("vision"))))
         deadline = time.monotonic() + timeout
         sequence = -1
         while True:
@@ -132,14 +132,14 @@ class DirectClient(RobotClient):
                 time.sleep(.05)
 
     def set_expression(self, expression, duration=5):
-        module = self._open(Screen(ScreenConfig.from_yaml(config_path("screen"))))
+        module = self._open(Display(DisplayConfig.from_yaml(config_path("display"))))
         result = module.set_expression(expression)
         if duration > 0:
             time.sleep(duration)
         return result
 
     def set_text(self, region, text, duration=5, alignment="center"):
-        module = self._open(Screen(ScreenConfig.from_yaml(config_path("screen"))))
+        module = self._open(Display(DisplayConfig.from_yaml(config_path("display"))))
         result = module.set_text(region, text, duration, alignment)
         if duration > 0:
             time.sleep(duration)

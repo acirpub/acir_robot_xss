@@ -1,0 +1,1 @@
+"""Hardware-owning capability nodes."""

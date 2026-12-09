@@ -9,8 +9,8 @@
 |---|---|
 | Audio | 麦克风采集、时间戳 PCM 广播、扬声器播放和音频设备独占 |
 | Speech | 中文 Paraformer/FSMN、本地 Silero、完整句识别、ASR 开关、中文 TTS、播放等待/取消和半双工屏蔽 |
-| Camera | 普通相机 BGR 采集、单次打开、多订阅、最新帧、采集状态、断线重连、分辨率校验的标定读取 |
-| Screen | 表情视频循环、文字区域、到期清除、图标、分层合成、配置屏幕定位、实际呈现后返回 |
+| Vision | 普通相机 BGR 采集、单次打开、多订阅、最新帧、采集状态、断线重连、分辨率校验的标定读取 |
+| Display | 表情视频循环、文字区域、到期清除、图标、分层合成、配置屏幕定位、实际呈现后返回 |
 | Motion | 配置关节能力、绝对位置和速度、持续目标、任务、取消/停止、安装反向、限位、两次新鲜反馈到位、HOLD/RELEASE |
 
 ## 安装
@@ -21,10 +21,10 @@
 python -m pip install --no-deps -e .
 ```
 
-然后根据需要安装依赖，例如 `python -m pip install -e ".[camera,screen,motion]"`。
+然后根据需要安装依赖，例如 `python -m pip install -e ".[vision,display,motion]"`。
 Audio/Speech 额外需要 PyTorch、FunASR、Silero VAD、sounddevice、Kokoro，及现用机器人环境中的
 `easy_tts_server` 包。该包当前没有在公共 pip 源找到，不将其作为自动可安装依赖承诺。
-各后端依赖均在启动/实际使用时加载，单独使用 Camera 不需要 ASR/TTS 或 ROS2。
+各后端依赖均在启动/实际使用时加载，单独使用 Vision 不需要 ASR/TTS 或 ROS2。
 
 安装名称为 acir-robot-xss-capabilities，正式导入命名空间为 acir_robot_xss。
 源码按用户要求直接放在 src/capabilities，不增加 src/acir_robot_xss 层。
@@ -36,21 +36,21 @@ Audio/Speech 额外需要 PyTorch、FunASR、Silero VAD、sounddevice、Kokoro�
 `src/models_manifest.json` 仅保留模型文件名、大小和哈希，用于安装校验，
 不包含模型内容或访问凭据。
 
-- `speech/asr/models/paraformer`。
-- `speech/vad/models/fsmn`
-- `speech/vad/models/silero`
-- `speech/tts/models/zh`
+- `src/intelligence/speech/asr/models/paraformer`。
+- `src/intelligence/speech/vad/models/fsmn`
+- `src/intelligence/speech/vad/models/silero`
+- `src/intelligence/speech/tts/models/zh`
 
 安装包包含 models、assets、YAML 和热词等非代码文件。
 
 ## 使用：相机
 
 ```python
-from acir_robot_xss.capabilities import Camera, CameraConfig
+from acir_robot_xss.capabilities import Vision, VisionConfig
 
-camera = Camera(CameraConfig(device=0))
-with camera:
-    sub = camera.subscribe_frames(lambda frame: print(frame.sequence, frame.image.shape))
+vision = Vision(VisionConfig(device=0))
+with vision:
+    sub = vision.subscribe_frames(lambda frame: print(frame.sequence, frame.image.shape))
     # 应用运行循环；图像只读，需要修改时复制。
     # 不应在这里另开同一 VideoCapture。
 ```
@@ -62,19 +62,19 @@ OpenCV 不能可靠跨平台枚举完整 UVC 模式，get_capabilities 明确返
 ## 使用：表情屏幕
 
 ```python
-from acir_robot_xss.capabilities import Screen, ScreenConfig
+from acir_robot_xss.capabilities import Display, DisplayConfig
 
-screen = Screen(ScreenConfig.from_yaml("configs/screen/config.yaml"))
-with screen:
-    screen.set_expression("happy")
-    screen.set_text("bottom", "欢迎体验", duration=5)
+display = Display(DisplayConfig.from_yaml("configs/capabilities/display/config.yaml"))
+with display:
+    display.set_expression("happy")
+    display.set_text("bottom", "欢迎体验", duration=5)
     # 图标必须先注册到 catalog.yaml 的 icons。
 ```
 
 默认 `monitor_index=0` 只是普通电脑示例，机器人须配置其表情屏。Linux 可配置
 `output_name` 精确匹配 X11 输出，缺失时失败，不落到另一块屏。
 
-`configs/screen/config.yaml` 默认使用 `backend: mpv`：由 mpv 直接循环播放表情视频，
+`configs/capabilities/display/config.yaml` 默认使用 `backend: mpv`：由 mpv 直接循环播放表情视频，
 Python 仅在表情或文字变化时通过 JSON IPC 更新播放器；顶部、底部文字使用 ASS OSD
 显示，不再逐帧执行 OpenCV 缩放和 PIL 合成。该模式要求系统安装 `mpv`。可设置
 `backend: auto` 在找不到 mpv 时记录警告并回退到 OpenCV，或设置 `backend: opencv`
@@ -92,7 +92,7 @@ Python 仅在表情或文字变化时通过 JSON IPC 更新播放器；顶部、
 ```python
 from acir_robot_xss.capabilities import Motion, MotionConfig, JointTarget
 
-motion = Motion(MotionConfig.from_yaml("configs/motion/N2601.yaml"))
+motion = Motion(MotionConfig.from_yaml("configs/capabilities/motion/N2601.yaml"))
 with motion:
     print(motion.get_capabilities())
     # 确认真实关节配置和现场安全后才执行：
@@ -102,20 +102,21 @@ with motion:
 ## 使用：音频与语音
 
 ```python
-from acir_robot_xss.capabilities import Audio, AudioConfig, Speech, SpeechConfig
+from acir_robot_xss.capabilities import Audio, AudioConfig
+from acir_robot_xss.intelligence import Speech, SpeechConfig
 
-audio = Audio(AudioConfig.from_yaml("configs/audio/N2601.yaml"))
-speech = Speech(audio, SpeechConfig.from_yaml("configs/speech/config.yaml"))
+audio = Audio(AudioConfig.from_yaml("configs/capabilities/audio/N2601.yaml"))
+speech = Speech(audio, SpeechConfig.from_yaml("configs/intelligence/speech/config.yaml"))
 with audio, speech:
     pcm = audio.subscribe_capture(lambda frame: print(frame.sequence, frame.samples.shape))
     asr = speech.subscribe_asr(lambda result: print(result.text))
     print(speech.speak("今天十点二摄氏度").wait(30))
 ```
 
-设备、采样率和通道配置位于 `configs/audio/`；ASR、VAD、TTS、音色和轮次参数位于
-`configs/speech/`。`Audio` 是唯一打开麦克风和扬声器的对象，采集帧会广播给 Speech、录音或其他订阅者。
+设备、采样率和通道配置位于 `configs/capabilities/audio/`；ASR、VAD、TTS、音色和轮次参数位于
+`configs/intelligence/speech/`。`Audio` 是唯一打开麦克风和扬声器的对象，采集帧会广播给 Speech、录音或其他订阅者。
 `Speech` 只管理 VAD、ASR 和 TTS 算法，并通过注入的 `Audio` 实例采集和播放音频。
-ASR/VAD/TTS 适配器和权重统一存储在 `capabilities/speech/`；它们不直接打开音频硬件。
+ASR/VAD/TTS 适配器和权重统一存储在 `intelligence/speech/`；它们不直接打开音频硬件。
 16k 采集、可配置输入通道选取，不暗中混合多麦克风；默认维持现有一声道输入。
 VAD 窗口和前置补偿不重复拼接当前音频，最终 ASR 包含完整语音段。
 TTS 权重已补齐，默认中文音色为 `zf_001`。`voices` 可配置 `zf_001` 至 `zf_005`、`zm_009` 至 `zm_013`，应用可通过 `Speech.get_capabilities()` 查询后传给 `Speech.speak()`。`local_chinese` 适配直接读取本地文件。
@@ -130,4 +131,25 @@ TTS 权重已补齐，默认中文音色为 `zf_001`。`voices` 可配置 `zf_00
 
 详细启动方式、环境变量、资源独占要求和动作白名单见
 `examples/dialogue_robot/README.md`。
+
+## 面部跟随示例
+
+面部跟随分为视觉感知和行为控制两层：
+
+- `intelligence/perception/vision` 检测人脸、保持稳定 `track_id` 并选择目标；
+- `intelligence/behavior/face_follow` 负责迟滞死区、命令平滑、丢失保持和五秒无人回正；
+- 摄像机和舵机分别由 ROS 2 `vision_node`、`motion_node` 唯一持有；
+- 示例只订阅 `vision/image_raw`、`motion/joint_states`，并向
+  `motion/head/cmd_pos` 发布头部目标，不直接打开摄像机或串口。
+
+先启动 ROS 2 能力节点，再运行示例：
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source ~/acir_robot_xss/ros2_ws/install/setup.bash
+python src/intelligence/behavior/face_follow/face_follow.py
+```
+
+算法参数位于 `configs/intelligence/perception/vision/face_detection.yaml` 和
+`configs/intelligence/behavior/face_follow.yaml`。舵机方向和软限位仍以当前型号的 Motion 配置为准。
 

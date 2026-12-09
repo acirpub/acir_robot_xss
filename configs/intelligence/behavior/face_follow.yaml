@@ -1,0 +1,29 @@
+enabled: true
+update_hz: 10
+
+# 逻辑关节方向；舵机安装反向仍由 Motion 的 direction 配置处理。
+yaw_joint: head_yaw
+pitch_joint: head_pitch
+yaw_sign: 1
+pitch_sign: 1
+
+yaw_gain_deg: 20
+pitch_gain_deg: 10
+yaw_max_step_deg: 10
+pitch_max_step_deg: 5
+yaw_speed_deg_s: 68.75
+pitch_speed_deg_s: 85.94
+
+# 与旧版 Move 一致：图像中心归一化误差小于 0.02 时不动作。
+dead_zone_x: 0.02
+dead_zone_y: 0.02
+
+# 旧版直接采用当前误差，不再叠加第二层低通滤波。
+command_smoothing_alpha: 1.0
+command_epsilon_deg: 0.05
+lost_hold_seconds: 1.0
+return_home_seconds: 5.0
+home_yaw_deg: 0
+home_pitch_deg: 0
+return_home_speed_deg_s: 30
+

@@ -4,7 +4,8 @@ import threading
 import time
 
 from .._support import Capability, DeviceLock, Events, config_path, config_values, positive
-from ..types import CapabilityError, Code, InputEvent
+from ..types import CapabilityError, Code
+from .types import InputEvent
 from .sources import EvdevKeyboard
 
 

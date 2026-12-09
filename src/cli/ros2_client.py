@@ -4,7 +4,10 @@ import time
 
 import numpy as np
 
-from ..capabilities.types import CameraFrame, Code, InputEvent, JointStatus, Result
+from ..capabilities.input import InputEvent
+from ..capabilities.motion import JointStatus
+from ..capabilities.types import Code, Result
+from ..capabilities.vision import VisionFrame
 from .client import RobotClient
 from .errors import CliError
 from .ros2_runtime import Ros2Runtime
@@ -56,7 +59,7 @@ class Ros2Client(RobotClient):
 
     def capabilities(self):
         result = {}
-        for module in ("speech", "camera", "screen", "motion", "input"):
+        for module in ("speech", "vision", "display", "motion", "input"):
             if self.runtime.nodes.get(module, True):
                 result[module] = self._capability(module)
         return result
@@ -67,8 +70,8 @@ class Ros2Client(RobotClient):
             return {name: getattr(message, name) for name in (
                 "lifecycle", "asr_state", "speak_state", "last_audio_age",
                 "dropped_blocks", "input_status", "last_error")}
-        if module == "screen":
-            message = self.runtime.one_message(self.message_types.ScreenStatus, "screen/status")
+        if module == "display":
+            message = self.runtime.one_message(self.message_types.DisplayStatus, "display/status")
             return {name: getattr(message, name) for name in (
                 "ready", "expression", "width", "height", "last_error")}
         if module == "input":
@@ -78,8 +81,8 @@ class Ros2Client(RobotClient):
                 "event_count", "ignored_event_count", "last_error")}
         if module == "motion":
             return self.joint_status()
-        if module == "camera":
-            message = self.runtime.one_message(self.DiagnosticArray, "camera/status")
+        if module == "vision":
+            message = self.runtime.one_message(self.DiagnosticArray, "vision/status")
             if not message.status:
                 return {}
             item = message.status[0]
@@ -114,33 +117,33 @@ class Ros2Client(RobotClient):
             encoding = "bgr8"
         elif encoding not in {"bgr8", "mono8", "8UC1"}:
             raise CliError("UNSUPPORTED", f"Unsupported ROS image encoding: {message.encoding}")
-        return CameraFrame(sequence, _seconds(message.header.stamp), time.monotonic(), image, encoding)
+        return VisionFrame(sequence, _seconds(message.header.stamp), time.monotonic(), image, encoding)
 
-    def camera_frame(self, timeout=5):
+    def vision_frame(self, timeout=5):
         service = self.service_types.Capture
-        response = self.runtime.call(service, "camera/capture", service.Request(), timeout)
+        response = self.runtime.call(service, "vision/capture", service.Request(), timeout)
         if not response.success:
             raise CliError("EXECUTION_FAILED", response.message)
         return self._frame(response.image)
 
-    def camera_frames(self, timeout=5):
+    def vision_frames(self, timeout=5):
         queue = []
         import threading
         ready = threading.Event()
-        self.runtime.wait_for_publisher("camera/image_raw", min(timeout, self.runtime.connect_timeout))
+        self.runtime.wait_for_publisher("vision/image_raw", min(timeout, self.runtime.connect_timeout))
 
         def receive(message):
             queue[:] = [message]
             ready.set()
 
         subscription = self.runtime.node.create_subscription(
-            self.Image, self.runtime.name("camera/image_raw"), receive, self.sensor_qos
+            self.Image, self.runtime.name("vision/image_raw"), receive, self.sensor_qos
         )
         sequence = 0
         try:
             while True:
                 if not ready.wait(timeout):
-                    raise CliError("TIMEOUT", "No ROS 2 camera frame received")
+                    raise CliError("TIMEOUT", "No ROS 2 vision frame received")
                 ready.clear()
                 message = queue[-1]
                 sequence += 1
@@ -150,7 +153,7 @@ class Ros2Client(RobotClient):
 
     def set_expression(self, expression, duration=5):
         service = self.service_types.SetExpression
-        response = self.runtime.call(service, "screen/set_expression",
+        response = self.runtime.call(service, "display/set_expression",
                                      service.Request(expression=expression))
         result = self._response(response)
         if duration > 0:
@@ -159,7 +162,7 @@ class Ros2Client(RobotClient):
 
     def set_text(self, region, text, duration=5, alignment="center"):
         service = self.service_types.SetText
-        response = self.runtime.call(service, "screen/set_text", service.Request(
+        response = self.runtime.call(service, "display/set_text", service.Request(
             region=region, text=text, duration=float(duration), alignment=alignment
         ))
         result = self._response(response)

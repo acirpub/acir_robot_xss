@@ -111,7 +111,7 @@ class InputTests(unittest.TestCase):
 
 class InputConfigTests(unittest.TestCase):
     def test_profile_config_uses_key_names(self):
-        config = InputConfig.from_yaml(ROOT / "configs" / "input" / "N2601.yaml")
+        config = InputConfig.from_yaml(ROOT / "configs" / "capabilities" / "input" / "N2601.yaml")
         self.assertTrue(config.keyboard_only)
         self.assertIsNone(config.device_path)
         self.assertIsNone(config.name_contains)

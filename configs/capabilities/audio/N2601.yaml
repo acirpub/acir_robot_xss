@@ -1,0 +1,6 @@
+input_device: null
+output_device: null
+sample_rate: 16000
+channels: 1
+channel_index: 0
+capture_enabled: true

@@ -1,0 +1,24 @@
+asr_config: asr.yaml
+vad_config: vad.yaml
+tts_config: tts.yaml
+check_interval: 0.5
+window_seconds: 1
+pre_speech_seconds: 0.25
+silence_seconds: 1
+min_speech_seconds: 0.3
+max_speech_seconds: 30
+max_speak_seconds: 120
+enable_asr: true
+enable_tts: true
+voice: zf_001
+voices:
+  - zf_001
+  - zf_002
+  - zf_003
+  - zf_004
+  - zf_005
+  - zm_009
+  - zm_010
+  - zm_011
+  - zm_012
+  - zm_013

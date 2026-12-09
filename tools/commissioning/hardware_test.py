@@ -9,10 +9,10 @@ import logging
 import argparse
 import sys
 import numpy as np
-from acir_robot_xss.capabilities import Camera, CameraConfig, Screen, ScreenConfig, Motion, MotionConfig, JointTarget
+from acir_robot_xss.capabilities import Vision, VisionConfig, Display, DisplayConfig, Motion, MotionConfig, JointTarget
 from acir_robot_xss.capabilities._support import config_path
-from acir_robot_xss.capabilities.speech.asr.paraformer import Paraformer
-from acir_robot_xss.capabilities.speech.tts.easy_tts import EasyTTS
+from acir_robot_xss.intelligence.speech.asr.paraformer import Paraformer
+from acir_robot_xss.intelligence.speech.tts.easy_tts import EasyTTS
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -27,13 +27,13 @@ report = {}
 _speaker = None
 TEST_PROMPTS = {
     'servo_initialization': '程序启动，先将头部和手臂的全部舵机依次恢复到逻辑零位，请注意安全。',
-    'camera': '接下来测试相机，将采集并保存摄像头图像。',
-    'screen': '接下来测试屏幕，将显示表情和文字，并检查文字自动清除。',
+    'vision': '接下来测试相机，将采集并保存摄像头图像。',
+    'display': '接下来测试屏幕，将显示表情和文字，并检查文字自动清除。',
     'motion': '接下来测试运动功能，各个关节将依次运动并返回原位，请留出运动空间。',
     'asr': '接下来测试语音识别，使用保存的示例音频进行识别，您暂时不需要说话。',
     'tts': '接下来测试语音播报，请留意是否能够清楚听到声音。',
 }
-AUTOMATIC_RESULT_TESTS = {'camera', 'asr'}
+AUTOMATIC_RESULT_TESTS = {'vision', 'asr'}
 MOTION_OPTIONS = dict(names=None, delta_deg=30, arm_delta_deg=30, speed_deg=None,
                       head_speed_deg=50, arm_speed_deg=80, pause=2, timeout=8)
 
@@ -137,29 +137,29 @@ def run(name, operation):
 
 
 def camera_test():
-    camera=Camera(CameraConfig.from_yaml(config_path('camera')))
+    vision=Vision(VisionConfig.from_yaml(config_path('vision')))
     frames=[]
-    with camera:
-        sub=camera.subscribe_frames(frames.append)
+    with vision:
+        sub=vision.subscribe_frames(frames.append)
         deadline=time.monotonic()+15
         while len(frames)<30 and time.monotonic()<deadline:time.sleep(.1)
-        if len(frames)<5:raise RuntimeError('Camera did not deliver sufficient new frames')
+        if len(frames)<5:raise RuntimeError('Vision did not deliver sufficient new frames')
         import cv2
         cv2.imwrite(str(OUT/'camera_frame.jpg'),frames[-1].image)
-        status=camera.get_status()
+        status=vision.get_status()
         sub.close()
         return {'frames':len(frames),'status':status,'sample_shape':list(frames[-1].image.shape)}
 
 
 def screen_test():
-    screen=Screen(ScreenConfig.from_yaml(config_path('screen')))
-    with screen:
-        screen.set_expression('happy')
-        screen.set_text('top','能力模块真机测试',0)
-        screen.set_text('bottom','文字将在三秒后清除',3)
+    display=Display(DisplayConfig.from_yaml(config_path('display')))
+    with display:
+        display.set_expression('happy')
+        display.set_text('top','能力模块真机测试',0)
+        display.set_text('bottom','文字将在三秒后清除',3)
         time.sleep(4)
-        if 'bottom' in screen._texts:raise RuntimeError('Timed text not cleared')
-        status=screen.get_status()
+        if 'bottom' in display._texts:raise RuntimeError('Timed text not cleared')
+        status=display.get_status()
         return {'status':status,'bottom_auto_cleared':True,'output':'DP-0'}
 
 
@@ -195,10 +195,10 @@ def motion_test():
 
 
 def asr_test():
-    config=ROOT/'configs/speech/asr.yaml'
+    config=ROOT/'configs/intelligence/speech/asr.yaml'
     engine=Paraformer(config)
     try:
-        path=ROOT/'src/capabilities/speech/asr/models/paraformer/example/asr_example.wav'
+        path=ROOT/'src/intelligence/speech/asr/models/paraformer/example/asr_example.wav'
         with wave.open(str(path),'rb') as f:
             sr=f.getframerate();channels=f.getnchannels();width=f.getsampwidth();audio=f.readframes(f.getnframes())
         if sr!=16000 or width!=2:raise RuntimeError('Unexpected reference WAV format')
@@ -220,7 +220,7 @@ def tts_test():
 if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(name)s %(message)s')
     parser=argparse.ArgumentParser(description='Explicit robot120 hardware commissioning; stop the old robot first')
-    parser.add_argument('--only',choices=['camera','screen','motion','asr','tts'],nargs='+')
+    parser.add_argument('--only',choices=['vision','display','motion','asr','tts'],nargs='+')
     parser.add_argument('--joints',nargs='+',help='Optional configured joint names; default tests all configured joints')
     parser.add_argument('--delta-deg',type=float,default=30,help='Head excursion in degrees, >tolerance and <=30 (default 30)')
     parser.add_argument('--arm-delta-deg',type=float,default=30,help='Arm excursion in degrees, >tolerance and <=30 (default 30)')
@@ -236,7 +236,7 @@ if __name__ == '__main__':
     try:
         run('servo_initialization',servo_initialization)
         if report['servo_initialization']['success']:
-            for name,operation in [('camera',camera_test),('screen',screen_test),('motion',motion_test),('asr',asr_test),('tts',tts_test)]:
+            for name,operation in [('vision',camera_test),('display',screen_test),('motion',motion_test),('asr',asr_test),('tts',tts_test)]:
                 if args.only and name not in args.only:continue
                 run(name,operation)
                 if report[name].get('announcement_failed'):break

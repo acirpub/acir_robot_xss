@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, is_dataclass
+from enum import Enum
 import json
 import math
 import os
@@ -16,7 +17,7 @@ class RosConfig:
     nodes: dict
     status_hz: float
     joint_state_hz: float
-    camera_hz: float
+    vision_hz: float
 
 
 def ros_config_path():
@@ -50,7 +51,7 @@ def load_ros_config(path=None):
     if not rmw.startswith("rmw_"):
         raise ValueError("ros2.rmw_implementation must name an RMW implementation")
     values = [float(rates.get(name, default)) for name, default in
-              (("status_hz", 2), ("joint_state_hz", 10), ("camera_hz", 30))]
+              (("status_hz", 2), ("joint_state_hz", 10), ("vision_hz", 30))]
     if not all(math.isfinite(value) and value > 0 for value in values):
         raise ValueError("ROS publish rates must be positive finite values")
     return RosConfig(robot_id, namespace.rstrip("/"), domain_id, rmw, dict(nodes), *values)
@@ -64,7 +65,12 @@ def prepare_environment(config):
 
 def json_text(value):
     def default(item):
-        if hasattr(item, "name"):
+        # JointCapability and similar contracts are dataclasses with a `name`
+        # field. Preserve their complete metadata instead of collapsing them to
+        # that field. Enum members are the objects that should serialize by name.
+        if is_dataclass(item):
+            return asdict(item)
+        if isinstance(item, Enum):
             return item.name
         if hasattr(item, "__dict__"):
             return item.__dict__

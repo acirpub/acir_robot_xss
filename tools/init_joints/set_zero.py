@@ -22,7 +22,7 @@ from typing import Callable, Iterable
 
 try:
     from acir_robot_xss.capabilities._support import DeviceLock, config_path
-    from acir_robot_xss.capabilities.drivers.servo.bus import resolve_port
+    from acir_robot_xss.capabilities.motion.drivers.servo.bus import resolve_port
     from acir_robot_xss.capabilities.motion.api import MotionConfig
 except ModuleNotFoundError as exc:
     # The installed package is named acir_robot_xss, while this repository's
@@ -32,7 +32,7 @@ except ModuleNotFoundError as exc:
         raise
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
     from capabilities._support import DeviceLock, config_path
-    from capabilities.drivers.servo.bus import resolve_port
+    from capabilities.motion.drivers.servo.bus import resolve_port
     from capabilities.motion.api import MotionConfig
 
 

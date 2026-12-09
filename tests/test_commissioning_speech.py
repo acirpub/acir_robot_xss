@@ -51,12 +51,12 @@ class SpeechTests(unittest.TestCase):
 
     def test_default_configuration_comes_from_central_configs(self):
         root = Path(__file__).resolve().parents[1]
-        expected = yaml.safe_load((root/'configs/speech/config.yaml').read_text(encoding='utf-8'))
+        expected = yaml.safe_load((root/'configs/intelligence/speech/config.yaml').read_text(encoding='utf-8'))
         speaker = SpeechPrompter(root)
         try:
             self.assertEqual(speaker.config.voice, expected['voice'])
             self.assertEqual(tuple(speaker.config.voices), tuple(expected['voices']))
-            self.assertTrue(Path(speaker.config.tts_config).samefile(root/'configs/speech/tts.yaml'))
+            self.assertTrue(Path(speaker.config.tts_config).samefile(root/'configs/intelligence/speech/tts.yaml'))
         finally:
             speaker.close()
 
@@ -75,7 +75,7 @@ class SpeechTests(unittest.TestCase):
             voice='zm_010',voices=('zf_001','zm_010'),
         )
         with patch(
-            'acir_robot_xss.capabilities.speech.tts.easy_tts.EasyTTS',
+            'acir_robot_xss.intelligence.speech.tts.easy_tts.EasyTTS',
             side_effect=lambda path,**kwargs:events.append((path,kwargs)) or Engine(),
         ):
             speaker=SpeechPrompter('.', config=config, audio_config=SimpleNamespace(),

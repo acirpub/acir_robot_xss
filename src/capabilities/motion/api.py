@@ -4,7 +4,8 @@ import logging
 import threading
 import time
 from .._support import Capability, Events, Task, config_path, config_values, positive
-from ..types import CapabilityError, Code, JointCapability, JointStatus, JointTarget, Result
+from ..types import CapabilityError, Code, Result
+from .types import JointCapability, JointStatus, JointTarget
 
 JOINTS = {"head_yaw", "head_pitch", "left_arm_swing", "right_arm_swing",
           "left_arm_point", "right_arm_point"}
@@ -123,7 +124,7 @@ class Motion(Capability):
             try:
                 if self._joints:
                     if self._bus_factory is None:
-                        from ..drivers.servo.bus import FashionStarBus
+                        from .drivers.servo.bus import FashionStarBus
                         self._bus = FashionStarBus(self.config)
                     else:
                         self._bus = self._bus_factory(self.config)
@@ -160,7 +161,7 @@ class Motion(Capability):
                     time.sleep(self.config.preflight_retry_delay)
         raise last_error
 
-    def _validate(self, targets):
+    def _validate(self, targets, *, preflight=True):
         self._require_ready()
         targets = tuple(targets)
         names = [t.name for t in targets]
@@ -177,8 +178,18 @@ class Motion(Capability):
                 raise CapabilityError(Code.OUT_OF_RANGE, f"Position/velocity out of bounds: {target.name}")
             if target.name in self._owners or target.name in self._faults:
                 raise CapabilityError(Code.BUSY, f"Joint busy/faulted: {target.name}")
-        for target in targets:
-            self._preflight_read(target.name)  # Preflight ALL targets before any write.
+        if preflight:
+            for target in targets:
+                self._preflight_read(target.name)  # Preflight ALL targets before any write.
+        else:
+            now = time.monotonic()
+            for target in targets:
+                cached = self._positions.get(target.name)
+                if cached is None or now - cached[1] > self.config.feedback_max_age:
+                    raise CapabilityError(
+                        Code.DEVICE_ERROR,
+                        f"No fresh cached feedback: {target.name}",
+                    )
         return targets
 
     def _apply_stop(self, name):
@@ -208,8 +219,8 @@ class Motion(Capability):
                 joint = self._joints[target.name]
                 self._bus.move(joint.servo_id, target.position * joint.direction, target.velocity)
                 self._records[target.name] = dict(target=target.position, hits=0, done=False, error="", previous=None)
-                log.info("[MOTION_COMMAND] joint=%s target_deg=%.3f velocity_deg_s=%.3f",
-                         target.name, math.degrees(target.position), math.degrees(target.velocity))
+                log.debug("[MOTION_COMMAND] joint=%s target_deg=%.3f velocity_deg_s=%.3f",
+                          target.name, math.degrees(target.position), math.degrees(target.velocity))
         except Exception:
             self._stop_names([t.name for t in targets])
             raise
@@ -217,6 +228,18 @@ class Motion(Capability):
     def set_positions(self, targets):
         with self._guard:
             targets = self._validate(targets)
+            self._submit(targets)
+        return Result()
+
+    def set_stream_positions(self, targets):
+        """Send bounded real-time targets using the feedback poller's cache.
+
+        This path is intended for high-rate controllers such as face following.
+        It retains joint, limit, velocity, owner, fault and feedback-freshness
+        checks, but avoids a synchronous UART read before every command.
+        """
+        with self._guard:
+            targets = self._validate(targets, preflight=False)
             self._submit(targets)
         return Result()
 
@@ -244,7 +267,7 @@ class Motion(Capability):
                             feedback_age=time.monotonic()-self._positions[n][1] if n in self._positions else None,
                             settled_hits=self._records[n]["hits"] if n in self._records else 0) for n in names}
                         if time.monotonic() >= next_log:
-                            log.info("[MOTION_PROGRESS] task=%s joints=%s", task.id, diagnostics)
+                            log.debug("[MOTION_PROGRESS] task=%s joints=%s", task.id, diagnostics)
                             next_log = time.monotonic()+.5
                         if task.cancelled.is_set():
                             result = Result(Code.CANCELLED, "Motion cancelled", diagnostics); break
@@ -318,8 +341,10 @@ class Motion(Capability):
                             if record["hits"] >= 2:
                                 self._apply_stop(name)
                                 record["done"] = True
-                                log.info("[MOTION_REACHED] joint=%s actual_deg=%.3f target_deg=%.3f stop=%s",
-                                         name,math.degrees(position),math.degrees(record["target"]),self._stop_results.get(name))
+                                log.debug("[MOTION_REACHED] joint=%s actual_deg=%.3f target_deg=%.3f stop=%s",
+                                          name, math.degrees(position),
+                                          math.degrees(record["target"]),
+                                          self._stop_results.get(name))
                     except Exception as exc:
                         # Processing/stop failures are not transient reads and
                         # must retain the original fail-closed behavior.
