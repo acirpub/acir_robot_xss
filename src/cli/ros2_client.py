@@ -151,24 +151,24 @@ class Ros2Client(RobotClient):
         finally:
             self.runtime.node.destroy_subscription(subscription)
 
-    def set_expression(self, expression, duration=5):
+    def set_expression(self, expression):
         service = self.service_types.SetExpression
         response = self.runtime.call(service, "display/set_expression",
                                      service.Request(expression=expression))
-        result = self._response(response)
-        if duration > 0:
-            time.sleep(duration)
-        return result
+        return self._response(response)
 
-    def set_text(self, region, text, duration=5, alignment="center"):
+    def set_text(self, region, text, alignment="center"):
         service = self.service_types.SetText
         response = self.runtime.call(service, "display/set_text", service.Request(
-            region=region, text=text, duration=float(duration), alignment=alignment
+            region=region, text=text, duration=0.0, alignment=alignment
         ))
-        result = self._response(response)
-        if duration > 0:
-            time.sleep(duration)
-        return result
+        return self._response(response)
+
+    def clear_text(self, region="all"):
+        service = self.service_types.ClearText
+        response = self.runtime.call(service, "display/clear_text",
+                                     service.Request(region=region))
+        return self._response(response)
 
     def gesture(self, name, angle=None, bypass_cooldown=False):
         action = self.action_types.Gesture

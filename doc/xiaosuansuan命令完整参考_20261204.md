@@ -161,15 +161,15 @@ xiaosuansuan see --save /tmp/robot.png --timeout 10
 完整形式：
 
 ```bash
-xiaosuansuan screen expression happy
-xiaosuansuan screen expression surprise --duration 3
+xiaosuansuan display expression happy
+xiaosuansuan display expression surprise
 ```
 
 兼容简写：
 
 ```bash
 xiaosuansuan expression happy
-xiaosuansuan expression sad --duration 5
+xiaosuansuan expression sad
 ```
 
 当前表情资源：
@@ -179,22 +179,25 @@ neutral  happy  angry  dizzy  disgust  sad
 fear     surprise  sleep  silent  sympathy
 ```
 
-`--duration` 默认 `5` 秒，表示 CLI 保持本次调用的等待时间；表情视频是否继续循环由 Screen 模块状态决定，该参数不会自动切换回 `neutral`。
+命令设置成功后立即返回，不进行固定时长等待，也不会自动恢复表情。需要恢复默认表情时，应显式执行：
+
+```bash
+xiaosuansuan expression neutral
+```
 
 ### 6.2 显示文字
 
 ```text
-xiaosuansuan screen text <top|bottom> <文字>
-    [--duration 秒]
+xiaosuansuan display text <top|bottom> <文字>
     [--alignment left|center|right]
 ```
 
 示例：
 
 ```bash
-xiaosuansuan screen text top "正在聆听"
-xiaosuansuan screen text bottom "您好，欢迎参观" --duration 5
-xiaosuansuan screen text bottom "请看左侧屏幕" --alignment left --duration 8
+xiaosuansuan display text top "正在聆听"
+xiaosuansuan display text bottom "您好，欢迎参观"
+xiaosuansuan display text bottom "请看左侧屏幕" --alignment left
 ```
 
 参数：
@@ -203,8 +206,18 @@ xiaosuansuan screen text bottom "请看左侧屏幕" --alignment left --duration
 |---|---:|---|
 | `region` | 必填 | `top` 顶部或 `bottom` 底部。 |
 | `text` | 必填 | 显示文字。 |
-| `--duration` | `5` | 文字保留时间，单位为秒。 |
 | `--alignment` | `center` | `left`、`center` 或 `right`。 |
+
+CLI 设置的文字会持续显示，不会自动清除。清除文字必须显式执行：
+
+```bash
+# 清除全部文字
+xiaosuansuan display clear
+
+# 只清除顶部或底部文字
+xiaosuansuan display clear top
+xiaosuansuan display clear bottom
+```
 
 ## 7. 运动命令
 
@@ -401,7 +414,7 @@ xiaosuansuan input --key SPACE --timeout 30
 xiaosuansuan --json status speech
 
 # 播报并显示表情
-xiaosuansuan expression happy --duration 1
+xiaosuansuan expression happy
 xiaosuansuan say "您好，欢迎参观"
 
 # 打招呼

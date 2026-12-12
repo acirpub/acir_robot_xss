@@ -51,6 +51,13 @@ class CliTests(unittest.TestCase):
         args = build_parser().parse_args(["expression", "happy"])
         self.assertEqual(args.display_action, "expression")
 
+    def test_display_text_is_persistent_and_clear_is_explicit(self):
+        args = build_parser().parse_args(["display", "text", "bottom", "hello"])
+        self.assertFalse(hasattr(args, "duration"))
+        args = build_parser().parse_args(["display", "clear"])
+        self.assertEqual(args.display_action, "clear")
+        self.assertEqual(args.region, "all")
+
     def test_version_is_hardware_free(self):
         output = StringIO()
         with redirect_stdout(output):

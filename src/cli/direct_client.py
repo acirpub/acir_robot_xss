@@ -131,19 +131,17 @@ class DirectClient(RobotClient):
                     raise
                 time.sleep(.05)
 
-    def set_expression(self, expression, duration=5):
+    def set_expression(self, expression):
         module = self._open(Display(DisplayConfig.from_yaml(config_path("display"))))
-        result = module.set_expression(expression)
-        if duration > 0:
-            time.sleep(duration)
-        return result
+        return module.set_expression(expression)
 
-    def set_text(self, region, text, duration=5, alignment="center"):
+    def set_text(self, region, text, alignment="center"):
         module = self._open(Display(DisplayConfig.from_yaml(config_path("display"))))
-        result = module.set_text(region, text, duration, alignment)
-        if duration > 0:
-            time.sleep(duration)
-        return result
+        return module.set_text(region, text, 0, alignment)
+
+    def clear_text(self, region="all"):
+        module = self._open(Display(DisplayConfig.from_yaml(config_path("display"))))
+        return module.clear_text(region)
 
     def gesture(self, name, angle=None, bypass_cooldown=False):
         motion = self._open(Motion(MotionConfig.from_yaml(config_path("motion"))))
