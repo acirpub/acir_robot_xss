@@ -14,10 +14,6 @@ LOG_FILE="$STATE_DIR/robot_launch.log"
 CONFIG_DIR="${ACIR_ROBOT_XSS_CONFIG_DIR:-$PROJECT_DIR/configs}"
 CONFIG_FILE="${ACIR_ROBOT_XSS_ROS2_CONFIG:-$CONFIG_DIR/ros2/config.yaml}"
 KNOWN_NODES=(speech vision display motion input robot_state)
-FACE_FOLLOW_WINDOW="face_follow"
-FACE_FOLLOW_BEHAVIOR_CONFIG="$CONFIG_DIR/intelligence/behavior/face_follow.yaml"
-FACE_PERCEPTION_CONFIG="$CONFIG_DIR/intelligence/perception/vision/face_detection.yaml"
-FACE_FOLLOW_CONNECT_TIMEOUT="${ACIR_ROBOT_XSS_FACE_FOLLOW_CONNECT_TIMEOUT:-20}"
 
 notify() {
     if command -v notify-send >/dev/null 2>&1; then
@@ -92,9 +88,7 @@ for required in \
     "$CONDA_SH" \
     "$ROS_SETUP" \
     "$WORKSPACE_SETUP" \
-    "$CONFIG_FILE" \
-    "$FACE_FOLLOW_BEHAVIOR_CONFIG" \
-    "$FACE_PERCEPTION_CONFIG"; do
+    "$CONFIG_FILE"; do
     if [[ ! -r "$required" ]]; then
         notify "启动失败：缺少 $required"
         printf 'Missing required file: %s\n' "$required" >&2
@@ -104,11 +98,6 @@ done
 
 if [[ ! "$TMUX_HISTORY_LIMIT" =~ ^[0-9]+$ ]] || (( TMUX_HISTORY_LIMIT < 2000 )); then
     printf 'Invalid ACIR_ROBOT_XSS_ROS2_TMUX_HISTORY_LIMIT: %s\n' "$TMUX_HISTORY_LIMIT" >&2
-    exit 1
-fi
-
-if [[ ! "$FACE_FOLLOW_CONNECT_TIMEOUT" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
-    printf 'Invalid ACIR_ROBOT_XSS_FACE_FOLLOW_CONNECT_TIMEOUT: %s\n' "$FACE_FOLLOW_CONNECT_TIMEOUT" >&2
     exit 1
 fi
 
@@ -131,22 +120,6 @@ if (( ${#ENABLED_NODES[@]} == 0 )); then
     notify "启动失败：配置中没有启用的 ROS 2 节点"
     printf 'No ROS 2 nodes are enabled in: %s\n' "$CONFIG_FILE" >&2
     exit 1
-fi
-
-FACE_FOLLOW_ENABLED="$({ python -c 'import sys, yaml
-data = yaml.safe_load(open(sys.argv[1], encoding="utf-8")) or {}
-print("1" if data.get("enabled", True) else "0")' "$FACE_FOLLOW_BEHAVIOR_CONFIG"; } 2>/dev/null)"
-face_follow_has_vision=0
-face_follow_has_motion=0
-for node in "${ENABLED_NODES[@]}"; do
-    [[ "$node" == "vision" ]] && face_follow_has_vision=1
-    [[ "$node" == "motion" ]] && face_follow_has_motion=1
-done
-
-START_FACE_FOLLOW=0
-if [[ "$FACE_FOLLOW_ENABLED" == "1" ]] && \
-   (( face_follow_has_vision == 1 && face_follow_has_motion == 1 )); then
-    START_FACE_FOLLOW=1
 fi
 
 printf '\n===== %s ROS 2 per-node tmux session start =====\n' "$(date --iso-8601=seconds)" >>"$LOG_FILE"
@@ -185,25 +158,6 @@ for node in "${ENABLED_NODES[@]}"; do
 done
 
 STARTED_WINDOWS=("${ENABLED_NODES[@]}")
-if (( START_FACE_FOLLOW == 1 )); then
-    target="$TMUX_SESSION:$FACE_FOLLOW_WINDOW.0"
-    node_log="$NODE_LOG_DIR/$FACE_FOLLOW_WINDOW.log"
-    printf '\n===== %s %s start =====\n' "$(date --iso-8601=seconds)" "$FACE_FOLLOW_WINDOW" >>"$node_log"
-
-    tmux new-window -d -t "$TMUX_SESSION" -n "$FACE_FOLLOW_WINDOW" "bash -lc 'exec sleep infinity'"
-    tmux set-window-option -t "$TMUX_SESSION:$FACE_FOLLOW_WINDOW" remain-on-exit on >/dev/null
-
-    printf -v pipe_command 'tee -a %q >> %q' "$node_log" "$LOG_FILE"
-    tmux pipe-pane -o -t "$target" "$pipe_command"
-
-    face_follow_command="set -eo pipefail; source $(shell_quote "$CONDA_SH"); conda activate acir_robot_xss; source $(shell_quote "$ROS_SETUP"); source $(shell_quote "$WORKSPACE_SETUP"); cd $(shell_quote "$PROJECT_DIR"); exec python src/intelligence/behavior/face_follow/face_follow.py --behavior-config $(shell_quote "$FACE_FOLLOW_BEHAVIOR_CONFIG") --ros-config $(shell_quote "$CONFIG_FILE") --connect-timeout $(shell_quote "$FACE_FOLLOW_CONNECT_TIMEOUT")"
-    printf -v face_follow_shell 'bash -lc %q' "$face_follow_command"
-    tmux respawn-pane -k -t "$target" "$face_follow_shell"
-    STARTED_WINDOWS+=("$FACE_FOLLOW_WINDOW")
-else
-    printf 'Face follow is not started: enabled=%s, vision=%s, motion=%s\n' \
-        "$FACE_FOLLOW_ENABLED" "$face_follow_has_vision" "$face_follow_has_motion"
-fi
 
 manage_command="source $(shell_quote "$CONDA_SH"); conda activate acir_robot_xss; source $(shell_quote "$ROS_SETUP"); source $(shell_quote "$WORKSPACE_SETUP"); export ACIR_ROBOT_XSS_ROS2_CONFIG=$(shell_quote "$CONFIG_FILE"); cd $(shell_quote "$PROJECT_DIR"); exec bash -i"
 printf -v manage_shell 'bash -lc %q' "$manage_command"

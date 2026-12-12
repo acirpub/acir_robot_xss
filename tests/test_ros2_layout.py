@@ -41,6 +41,8 @@ class Ros2LayoutTests(unittest.TestCase):
         self.assertLessEqual(config.domain_id, 232)
         raw = (ROOT / "configs" / "ros2" / "config.yaml").read_text(encoding="utf-8")
         self.assertIn("python_executable:", raw)
+        self.assertTrue(config.motion_home_enabled)
+        self.assertEqual(config.motion_home_failure_policy, "warn")
 
     def test_interface_manifest_lists_every_declared_file(self):
         package = ROOT / "ros2_ws" / "src" / "acir_robot_xss_interfaces"
@@ -144,16 +146,12 @@ class Ros2LayoutTests(unittest.TestCase):
         self.assertTrue((ROOT / "src" / "cli" / "ros2_client.py").is_file())
         self.assertTrue((ROOT / "src" / "cli" / "client_factory.py").is_file())
 
-    def test_ros2_start_script_starts_face_follow_behavior(self):
+    def test_ros2_start_script_does_not_start_face_follow_behavior(self):
         script = (ROOT / "tools" / "ros2" / "start_ros2.sh").read_text(
             encoding="utf-8"
         )
-        self.assertIn('FACE_FOLLOW_WINDOW="face_follow"', script)
-        self.assertIn("src/intelligence/behavior/face_follow/face_follow.py", script)
-        self.assertIn("--behavior-config", script)
-        self.assertIn("--ros-config", script)
-        self.assertIn('STARTED_WINDOWS+=("$FACE_FOLLOW_WINDOW")', script)
-        self.assertNotIn("--perception-config", script)
+        self.assertNotIn("face_follow", script)
+        self.assertNotIn("face_detection", script)
 
 
 if __name__ == "__main__":

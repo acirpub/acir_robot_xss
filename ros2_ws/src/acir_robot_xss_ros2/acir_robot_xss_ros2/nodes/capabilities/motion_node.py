@@ -18,6 +18,7 @@ class MotionNode(Node):
     def __init__(self, config):
         super().__init__("motion_node", namespace=config.namespace)
         self._motion = Motion(); self._motion.start(); self._gestures = Gestures(self._motion)
+        self._initialize_homes(config)
         self._group = ReentrantCallbackGroup()
         self._joint_pub = self.create_publisher(JointState, "motion/joint_states", 10)
         self.create_subscription(JointCommand, "motion/head/cmd_pos",
@@ -41,6 +42,22 @@ class MotionNode(Node):
             cancel_callback=lambda _: CancelResponse.REJECT, callback_group=self._group)
         self.create_timer(1.0 / config.joint_state_hz, self._publish_joints,
                           callback_group=self._group)
+
+    def _initialize_homes(self, config):
+        if not config.motion_home_enabled:
+            self.get_logger().info("Startup joint homing is disabled by configuration")
+            return
+        self.get_logger().info("Initializing all configured joints to logical home")
+        result = self._gestures.zero_all(continue_on_error=True)
+        data = result.data or {}
+        succeeded = ", ".join(data.get("succeeded", ())) or "none"
+        if result.code == Code.OK:
+            self.get_logger().info(f"Startup joint homing completed: {succeeded}")
+            return
+        message = f"Startup joint homing completed with warnings: {result.message}"
+        if config.motion_home_failure_policy == "fail":
+            raise RuntimeError(message)
+        self.get_logger().warning(message)
 
     def _targets(self, names, positions, velocities):
         if not names or len(names) != len(positions) or len(names) != len(velocities):

@@ -351,50 +351,71 @@ class Gestures:
         if homes:
             self._send_checked(homes, self.config.arm_reset_speed_deg_s)
 
-    def zero_all(self, head_speed_deg=None, arm_speed_deg=None):
+    def zero_all(self, head_speed_deg=None, arm_speed_deg=None, *, continue_on_error=False):
         if not self.motion:
             return Result()
         head_speed = self.config.head_reset_speed_deg_s if head_speed_deg is None else head_speed_deg
         arm_speed = self.config.arm_reset_speed_deg_s if arm_speed_deg is None else arm_speed_deg
+        succeeded = []
+        failures = {}
         for name, joint in self._joints.items():
-            home = getattr(joint, "home_position", 0.)
-            if not joint.min_position <= home <= joint.max_position:
-                raise CapabilityError(Code.OUT_OF_RANGE, f"Logical home outside limits: {name}")
-            status = self._status(name)
-            if abs(status.position - home) <= getattr(joint, "tolerance", math.radians(1.5)):
-                continue
-            speed = arm_speed if name.startswith(("left_arm_", "right_arm_")) else head_speed
-            last_error = None
-            for attempt in range(self.config.home_retry_count + 1):
-                try:
-                    self._command({name: home}, speed)
-                    last_error = None
-                    break
-                except CapabilityError as exc:
-                    last_error = exc
-                    if exc.code != Code.TIMEOUT:
-                        raise
+            try:
+                home = getattr(joint, "home_position", 0.)
+                if not joint.min_position <= home <= joint.max_position:
+                    raise CapabilityError(Code.OUT_OF_RANGE, f"Logical home outside limits: {name}")
+                status = self._status(name)
+                if abs(status.position - home) <= getattr(joint, "tolerance", math.radians(1.5)):
+                    succeeded.append(name)
+                    continue
+                speed = arm_speed if name.startswith(("left_arm_", "right_arm_")) else head_speed
+                last_error = None
+                for attempt in range(self.config.home_retry_count + 1):
+                    try:
+                        self._command({name: home}, speed)
+                        last_error = None
+                        break
+                    except CapabilityError as exc:
+                        last_error = exc
+                        if exc.code != Code.TIMEOUT:
+                            raise
+                        current = self._status(name)
+                        residual = abs(current.position - home)
+                        if attempt < self.config.home_retry_count:
+                            log.warning(
+                                "[HOME_RETRY] joint=%s attempt=%d actual_deg=%.2f target_deg=%.2f residual_deg=%.2f",
+                                name, attempt + 1, math.degrees(current.position), math.degrees(home),
+                                math.degrees(residual),
+                            )
+                            self._sleep(self.config.home_retry_pause_seconds)
+                if last_error is not None:
                     current = self._status(name)
-                    residual = abs(current.position - home)
-                    if attempt < self.config.home_retry_count:
+                    residual_deg = abs(math.degrees(current.position - home))
+                    if residual_deg <= self.config.home_acceptance_deg:
                         log.warning(
-                            "[HOME_RETRY] joint=%s attempt=%d actual_deg=%.2f target_deg=%.2f residual_deg=%.2f",
-                            name, attempt + 1, math.degrees(current.position), math.degrees(home),
-                            math.degrees(residual),
+                            "[HOME_ACCEPTED_WITH_RESIDUAL] joint=%s actual_deg=%.2f target_deg=%.2f residual_deg=%.2f tolerance_deg=%.2f",
+                            name, math.degrees(current.position), math.degrees(home), residual_deg,
+                            self.config.home_acceptance_deg,
                         )
-                        self._sleep(self.config.home_retry_pause_seconds)
-            if last_error is not None:
-                current = self._status(name)
-                residual_deg = abs(math.degrees(current.position - home))
-                if residual_deg <= self.config.home_acceptance_deg:
-                    log.warning(
-                        "[HOME_ACCEPTED_WITH_RESIDUAL] joint=%s actual_deg=%.2f target_deg=%.2f residual_deg=%.2f tolerance_deg=%.2f",
-                        name, math.degrees(current.position), math.degrees(home), residual_deg,
-                        self.config.home_acceptance_deg,
-                    )
-                else:
-                    raise last_error
-        return Result()
+                    else:
+                        raise last_error
+                succeeded.append(name)
+            except Exception as exc:
+                if not continue_on_error:
+                    raise
+                code = exc.code if isinstance(exc, CapabilityError) else Code.DEVICE_ERROR
+                failures[name] = {"code": int(code), "message": str(exc)}
+                log.error(
+                    "[HOME_JOINT_FAILED] joint=%s code=%s error=%s; continuing startup initialization",
+                    name, code.name, exc,
+                )
+        data = {"succeeded": tuple(succeeded), "failed": failures}
+        if failures:
+            return Result(
+                Code.DEVICE_ERROR,
+                "Some joints failed to reach logical home: " + ", ".join(failures),
+                data,
+            )
+        return Result(data=data)
 
     def run(self, action, angle_deg=None, *, bypass_cooldown=False):
         if action == "none":

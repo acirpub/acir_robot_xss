@@ -18,6 +18,8 @@ class RosConfig:
     status_hz: float
     joint_state_hz: float
     vision_hz: float
+    motion_home_enabled: bool
+    motion_home_failure_policy: str
 
 
 def ros_config_path():
@@ -42,6 +44,7 @@ def load_ros_config(path=None):
     rmw = str(data.get("rmw_implementation", "")).strip()
     rates = data.get("rates", {})
     nodes = data.get("nodes", {})
+    startup = data.get("startup", {})
     if not robot_id or not robot_id.replace("_", "").replace("-", "").isalnum():
         raise ValueError("ros2.robot_id must be a stable alphanumeric identifier")
     if not namespace.startswith("/") or namespace == "/" or "//" in namespace:
@@ -54,7 +57,20 @@ def load_ros_config(path=None):
               (("status_hz", 2), ("joint_state_hz", 10), ("vision_hz", 30))]
     if not all(math.isfinite(value) and value > 0 for value in values):
         raise ValueError("ROS publish rates must be positive finite values")
-    return RosConfig(robot_id, namespace.rstrip("/"), domain_id, rmw, dict(nodes), *values)
+    motion_home_enabled = startup.get("motion_home_enabled", True)
+    motion_home_failure_policy = str(
+        startup.get("motion_home_failure_policy", "warn")
+    ).strip().lower()
+    if type(motion_home_enabled) is not bool:
+        raise ValueError("ros2.startup.motion_home_enabled must be boolean")
+    if motion_home_failure_policy not in {"warn", "fail"}:
+        raise ValueError(
+            "ros2.startup.motion_home_failure_policy must be 'warn' or 'fail'"
+        )
+    return RosConfig(
+        robot_id, namespace.rstrip("/"), domain_id, rmw, dict(nodes), *values,
+        motion_home_enabled, motion_home_failure_policy,
+    )
 
 
 def prepare_environment(config):

@@ -14,6 +14,12 @@ ros2:
     motion: true
     input: true
     robot_state: true
+  startup:
+    # Initialize every configured joint to its logical home before motion
+    # topics, services, and actions become available.
+    motion_home_enabled: true
+    # warn: keep motion_node available after per-joint failures; fail: abort it.
+    motion_home_failure_policy: warn
   rates:
     status_hz: 2.0
     joint_state_hz: 10.0

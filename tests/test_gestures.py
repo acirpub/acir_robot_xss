@@ -269,6 +269,30 @@ class GestureTests(unittest.TestCase):
         self.assertEqual(len(motion.commands), 2)
         self.assertAlmostEqual(math.degrees(motion.positions["head_pitch"]), 2.1)
 
+    def test_startup_home_continues_after_one_joint_failure(self):
+        class PartiallyOfflineMotion(FakeMotion):
+            def get_status(self):
+                return tuple(SimpleNamespace(
+                    name=name,
+                    position=value,
+                    position_valid=name != "head_pitch",
+                    state="OFFLINE" if name == "head_pitch" else "IDLE",
+                ) for name, value in self.positions.items())
+
+        clock = Clock()
+        motion = PartiallyOfflineMotion(("head_pitch", "left_arm_swing"))
+        motion.positions["left_arm_swing"] = math.radians(20)
+        gestures = Gestures(
+            motion, GestureConfig(), policy=GesturePolicy(clock),
+            clock=clock, sleep=clock.sleep,
+        )
+        with self.assertLogs("capabilities.motion.gestures.api", level="ERROR"):
+            result = gestures.zero_all(continue_on_error=True)
+        self.assertEqual(result.code, Code.DEVICE_ERROR)
+        self.assertIn("head_pitch", result.data["failed"])
+        self.assertIn("left_arm_swing", result.data["succeeded"])
+        self.assertAlmostEqual(motion.positions["left_arm_swing"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
