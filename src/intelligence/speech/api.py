@@ -15,7 +15,7 @@ except ImportError:  # Source-tree tests
     from capabilities._support import Capability, Events, Task, config_path, config_values, positive, relative_path
     from capabilities.audio import Audio
     from capabilities.types import CapabilityError, Code, Result
-from .text_normalizer import normalize, segments
+from .text_normalizer import segments
 from .types import AsrResult
 from .vad.segmenter import Segmenter, voiced_intervals
 
@@ -174,7 +174,7 @@ class Speech(Capability):
             if self._task and not self._task.done:
                 raise CapabilityError(Code.BUSY, "Speech playback already active")
             started = time.monotonic()
-            self._tts.synthesize(normalize("您好，欢迎您的到来！"), self.config.voice)
+            self._tts.synthesize("您好，欢迎您的到来！", self.config.voice)
             return time.monotonic() - started
 
     def _flush(self):
@@ -345,7 +345,7 @@ class Speech(Capability):
             def interrupted():
                 return task.cancelled.is_set() or time.monotonic() >= deadline or self._stop.is_set()
             try:
-                for index, part in enumerate(segments(normalize(text))):
+                for index, part in enumerate(segments(text)):
                     if interrupted():
                         break
                     task.feedback = "SYNTHESIZING"
@@ -394,8 +394,12 @@ class Speech(Capability):
             }
 
     def get_capabilities(self):
+        asr_languages = ["zh"] if self.config.enable_asr else []
+        tts_languages = list(getattr(self._tts, "languages", ("zh",))) if self.config.enable_tts else []
         return {
-            "languages": ["zh"],
+            "languages": list(dict.fromkeys(asr_languages + tts_languages)),
+            "asr_languages": asr_languages,
+            "tts_languages": tts_languages,
             "voices": list(self.config.voices) if self.config.enable_tts else [],
             "default_voice": self.config.voice,
             "min_speed": .5,

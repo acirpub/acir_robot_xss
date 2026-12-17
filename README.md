@@ -39,7 +39,7 @@ bash examples/dialogue_robot/run_ros2_dialogue.sh --check-env
 | 模块 | 功能 |
 |---|---|
 | Audio | 麦克风采集、时间戳 PCM 广播、扬声器播放和音频设备独占 |
-| Speech | 中文 Paraformer/FSMN、本地 Silero、完整句识别、ASR 开关、中文 TTS、播放等待/取消和半双工屏蔽 |
+| Speech | 中文 Paraformer/FSMN、本地 Silero、完整句识别、ASR 开关、离线中英文混合 TTS、播放等待/取消和半双工屏蔽 |
 | Vision | 普通相机 BGR 采集、单次打开、多订阅、最新帧、采集状态、断线重连、分辨率校验的标定读取 |
 | Display | 表情视频循环、文字区域、到期清除、图标、分层合成、配置屏幕定位、实际呈现后返回 |
 | Motion | 配置关节能力、绝对位置和速度、持续目标、任务、取消/停止、安装反向、限位、两次新鲜反馈到位、HOLD/RELEASE |
@@ -151,6 +151,21 @@ ASR/VAD/TTS 适配器和权重统一存储在 `intelligence/speech/`；它们不
 16k 采集、可配置输入通道选取，不暗中混合多麦克风；默认维持现有一声道输入。
 VAD 窗口和前置补偿不重复拼接当前音频，最终 ASR 包含完整语音段。
 TTS 权重已补齐，默认中文音色为 `zf_001`。`voices` 可配置 `zf_001` 至 `zf_005`、`zm_009` 至 `zm_013`，应用可通过 `Speech.get_capabilities()` 查询后传给 `Speech.speak()`。`local_chinese` 适配直接读取本地文件。
+
+### 中英文混合播报
+
+`Speech.speak()`、ROS 2 和 CLI 共用本地 Kokoro v1.1 中文模型和当前音色，无需下载英文权重或切换音色。
+
+```bash
+xiaosuansuan say "Hello, welcome to our laboratory."
+xiaosuansuan say "欢迎来到 ACIR 实验室，今天我们学习 Python 和 ROS2。"
+xiaosuansuan say "今天气温10.2度。It is 10.2 degrees today."
+```
+
+- `configs/intelligence/speech/tts.yaml` 中，`english.enabled` 默认开启，`accent` 可选 `us` 或 `gb`。英文发音使用 Misaki 和本地 eSpeak NG。
+- `language: auto` 按数字两侧的文字判断读法，靠近汉字或没有语言线索时按中文读。可用 `zh` 或 `en` 固定数字和单位读法。
+- `pronunciation.yaml` 定义缩写读音。例如 `ACIR: "A C I R"` 会逐字母朗读。词条区分大小写，`ROS2` 也匹配 `ROS 2`。修改后重启常驻语音节点。
+- `Speech.get_capabilities()` 的 `tts_languages` 表示已启动的合成后端支持的语言，`asr_languages` 独立表示识别语言。
 
 ## 对话应用示例
 

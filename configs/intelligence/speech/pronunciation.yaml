@@ -1,0 +1,12 @@
+# 按完整词匹配，区分大小写。连续的单个大写字母按字母名读。
+abbreviations:
+  ACIR: "A C I R"
+  AI: "A I"
+  ROS: "R O S"
+  ROS2: "R O S two"
+  USB: "U S B"
+  GPU: "G P U"
+  CPU: "C P U"
+  SDK: "S D K"
+  TTS: "T T S"
+  ASR: "A S R"

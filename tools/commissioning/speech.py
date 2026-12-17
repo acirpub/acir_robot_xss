@@ -31,9 +31,6 @@ class SpeechPrompter:
         self._closed = False
 
     def say(self, text, *, wav_path=None):
-        normalize = self._normalizer
-        if normalize is None:
-            from acir_robot_xss.intelligence.speech.text_normalizer import normalize
         with self._lock:
             if self._closed:
                 raise AnnouncementError('Speech prompter is closed')
@@ -60,7 +57,8 @@ class SpeechPrompter:
                         self._engine = self._engine_factory(self.config.tts_config)
                 deadline = time.monotonic()+self.config.max_speak_seconds
                 print('语音提示：'+text, flush=True)
-                audio, rate = self._engine.synthesize(normalize(text), self.config.voice)
+                prompt = self._normalizer(text) if self._normalizer else text
+                audio, rate = self._engine.synthesize(prompt, self.config.voice)
                 audio = np.asarray(audio, dtype=np.float32)
                 if audio.ndim != 1 or not audio.size or not np.isfinite(audio).all() or rate <= 0:
                     raise ValueError('Announcement produced invalid mono audio')

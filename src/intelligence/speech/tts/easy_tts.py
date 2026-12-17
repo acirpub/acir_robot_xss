@@ -4,11 +4,12 @@ The old code used create_tts_engine() with opaque package-managed weights.
 Do not pretend an unverified model_root is honored by that third-party package.
 """
 import inspect
+import logging
 import os
-from pathlib import Path
 import re
 import threading
 import numpy as np
+
 try:
     from ....capabilities._support import config_values, relative_path
     from ....capabilities.types import CapabilityError, Code
@@ -16,6 +17,10 @@ except ImportError:
     from capabilities._support import config_values, relative_path
     from capabilities.types import CapabilityError, Code
 
+from ..text_normalizer import abbreviation_pattern, kokoro_chunks, normalize
+from .english import EnglishPhonemes
+
+log = logging.getLogger(__name__)
 _factory_lock = threading.Lock()
 
 
@@ -48,8 +53,33 @@ class EasyTTS:
             raise CapabilityError(Code.NOT_READY, "TTS weights/factory configuration have not been verified. See tts/models/zh/README.md")
         if not root.is_dir() or not any(root.rglob("*.pt")) and not any(root.rglob("*.onnx")) and not any(root.rglob("*.safetensors")):
             raise FileNotFoundError(f"No verified local TTS weights in {root}")
-        if data.get("local_chinese", False):
-            self.engine = _local_chinese(root, data)
+        self.languages = ("zh",)
+        self.language = "zh"
+        self.terms = {}
+        self.pattern = None
+        self.local = data.get("local_chinese", False)
+        if self.local:
+            english = data.get("english", {})
+            if not isinstance(english, dict) or type(english.get("enabled", True)) is not bool:
+                raise ValueError("english.enabled must be a boolean")
+            accent = english.get("accent", "us")
+            language = data.get("language", "auto")
+            if language not in ("auto", "zh", "en") or accent not in ("us", "gb"):
+                raise ValueError("Expected language auto/zh/en and english.accent us/gb")
+            en_callable = None
+            if english.get("enabled", True):
+                if data.get("pronunciation_file"):
+                    _, dictionary = config_values(relative_path(base, data["pronunciation_file"]))
+                    self.terms = dictionary.get("abbreviations", {})
+                    self.pattern = abbreviation_pattern(self.terms)
+                try:
+                    en_callable = EnglishPhonemes(accent)
+                except (ImportError, OSError, RuntimeError) as exc:
+                    log.warning("English phonemizer unavailable, Chinese TTS remains enabled: %s", exc)
+                else:
+                    self.languages = ("zh", "en")
+                    self.language = language
+            self.engine = _local_chinese(root, data, en_callable)
             self.sample_rate = self.engine.sample_rate
             return
         from easy_tts_server import create_tts_engine
@@ -77,6 +107,12 @@ class EasyTTS:
                                 int(data.get("sample_rate", 24000)))
 
     def synthesize(self, text, voice):
+        text = normalize(text, language=self.language, terms=self.terms, pattern=self.pattern)
+        if self.local and "en" not in self.languages and re.search("[a-zA-Z]", text):
+            if not re.search(r"[\u3400-\u9fff]", text):
+                raise CapabilityError(Code.UNSUPPORTED, "English TTS is disabled or unavailable")
+            log.warning("English TTS unavailable, mixed speech will omit English words")
+        # "zh" selects the local voice bank. English is handled inside its G2P.
         audio = np.asarray(self.engine.tts(text, language="zh", voice=voice), dtype=np.float32)
         if audio.ndim not in (1, 2) or not audio.size or not np.isfinite(audio).all():
             raise ValueError("TTS returned invalid audio")
@@ -86,7 +122,7 @@ class EasyTTS:
         self.engine = None
 
 
-def _local_chinese(root, data):
+def _local_chinese(root, data, en_callable):
     """Verified robot120 easy_tts_server 0.1.0 / Kokoro 0.9.4 Chinese core.
 
     Reuse its audio cleanup, model, Chinese frontend and 1.1 synthesis speed;
@@ -117,7 +153,8 @@ def _local_chinese(root, data):
             self.default_voices = {"zh": default_voice}
             config = json.loads((root / "config.json").read_text(encoding="utf-8"))
             self.model = KModel(repo_id=self.repo_id, config=config, model=str(root / "kokoro-v1_1-zh.pth")).to(self.device).eval()
-            pipeline = KPipeline(lang_code="z", repo_id=self.repo_id, model=self.model)
+            pipeline = KPipeline(lang_code="z", repo_id=self.repo_id, model=self.model,
+                                 en_callable=en_callable)
             for voice in voices:
                 with (root / "voices" / f"{voice}.pt").open("rb") as stream:
                     pipeline.voices[voice] = torch.load(stream, weights_only=True, map_location="cpu")
@@ -125,9 +162,13 @@ def _local_chinese(root, data):
 
         def tts(self, text, language="zh", voice=default_voice):
             if language != "zh" or voice not in self.voices["zh"]:
-                raise ValueError("Only verified Chinese synthesis is enabled")
+                raise ValueError("Unknown local Kokoro voice bank or voice")
             # Unlike the old next(generator), consume every chunk of the phrase.
-            chunks = [self._clean_audio(item.audio) for item in self.pipelines["zh"](text, voice=voice, speed=self.speed)]
+            chunks = [
+                self._clean_audio(item.audio)
+                for chunk in kokoro_chunks(text)
+                for item in self.pipelines["zh"](chunk, voice=voice, speed=self.speed)
+            ]
             if not chunks:
                 raise RuntimeError("TTS generated no audio")
             audio = np.concatenate(chunks).astype(np.float32, copy=False)

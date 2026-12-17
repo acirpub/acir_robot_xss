@@ -19,7 +19,7 @@ sound-turn = ["pyusb>=1.2"]
 display = ["opencv-python>=4.8", "Pillow>=10"]
 motion = ["pyserial>=3.5"]
 input = ["evdev>=1.6; platform_system == 'Linux'"]
-speech = ["funasr>=1.2", "silero-vad"]
+speech = ["funasr>=1.2", "silero-vad", "num2words==0.5.14", "misaki[zh]==0.9.4", "phonemizer-fork==3.3.2", "espeakng-loader==0.2.4"]
 
 [tool.setuptools]
 package-dir = {"acir_robot_xss" = "src"}
@@ -88,7 +88,7 @@ include-package-data = false
 "share/acir_robot_xss/configs/capabilities/motion" = ["configs/capabilities/motion/N2601.yaml", "configs/capabilities/motion/M2601.yaml", "configs/capabilities/motion/gestures.yaml"]
 "share/acir_robot_xss/configs/capabilities/display" = ["configs/capabilities/display/config.yaml", "configs/capabilities/display/catalog.yaml"]
 "share/acir_robot_xss/configs/intelligence" = ["configs/intelligence/config.yaml"]
-"share/acir_robot_xss/configs/intelligence/speech" = ["configs/intelligence/speech/config.yaml", "configs/intelligence/speech/asr.yaml", "configs/intelligence/speech/vad.yaml", "configs/intelligence/speech/tts.yaml", "configs/intelligence/speech/hotwords.txt"]
+"share/acir_robot_xss/configs/intelligence/speech" = ["configs/intelligence/speech/config.yaml", "configs/intelligence/speech/asr.yaml", "configs/intelligence/speech/vad.yaml", "configs/intelligence/speech/tts.yaml", "configs/intelligence/speech/pronunciation.yaml", "configs/intelligence/speech/hotwords.txt"]
 "share/acir_robot_xss/configs/intelligence/perception/vision" = ["configs/intelligence/perception/vision/face_detection.yaml", "configs/intelligence/perception/vision/face_recognition.yaml"]
 "share/acir_robot_xss/configs/intelligence/behavior" = ["configs/intelligence/behavior/face_follow.yaml", "configs/intelligence/behavior/sound_turn.yaml", "configs/intelligence/behavior/auto_greet.yaml"]
 "share/acir_robot_xss/configs/ros2" = ["configs/ros2/config.yaml"]

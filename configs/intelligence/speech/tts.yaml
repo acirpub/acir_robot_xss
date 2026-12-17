@@ -4,3 +4,9 @@ local_chinese: true
 model_root: "@package/intelligence/speech/tts/models/zh"
 sample_rate: 24000
 verified_local_models: true
+# 数字和单位的读法，auto 按上下文判断，也可固定为 zh 或 en。
+language: auto
+english:
+  enabled: true
+  accent: us  # us 或 gb
+pronunciation_file: pronunciation.yaml

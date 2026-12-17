@@ -12,6 +12,9 @@ modelscope==1.26.0
 silero-vad==6.2.3
 kokoro==0.9.4
 misaki[zh]==0.9.4
+num2words==0.5.14
+phonemizer-fork==3.3.2
+espeakng-loader==0.2.4
 transformers==4.52.4
 huggingface-hub==0.32.2
 spacy==3.8.7
