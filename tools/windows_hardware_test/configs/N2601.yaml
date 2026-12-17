@@ -1,0 +1,23 @@
+profile: N2601
+camera:
+  preferred_index: 4
+  width: 640
+  height: 480
+  fps: 30
+  fourcc: MJPG
+audio:
+  sample_rate: 16000
+  channels: 1
+  record_seconds: 5
+servo:
+  baudrate: 115200
+  test_angle_deg: 5
+  test_velocity_deg_s: 30
+  joints:
+    - {name: head_yaw, label: 头部左右, servo_id: 102, direction: 1, min_deg: -50, max_deg: 50, stop_mode: release}
+    - {name: head_pitch, label: 头部俯仰, servo_id: 104, direction: 1, min_deg: -35, max_deg: 28, stop_mode: hold}
+    - {name: left_arm_swing, label: 左臂前后, servo_id: 103, direction: 1, min_deg: -30, max_deg: 150, stop_mode: release}
+    - {name: right_arm_swing, label: 右臂前后, servo_id: 101, direction: -1, min_deg: -30, max_deg: 150, stop_mode: release}
+input:
+  expected_key: enter
+
