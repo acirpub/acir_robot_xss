@@ -1,6 +1,8 @@
 string lifecycle
 string asr_state
 string speak_state
+bool speech_active
+float64 quiet_seconds
 float64 last_audio_age
 uint64 dropped_blocks
 string input_status

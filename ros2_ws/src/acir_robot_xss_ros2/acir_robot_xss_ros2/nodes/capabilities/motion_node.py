@@ -4,6 +4,7 @@ from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
+from std_msgs.msg import Bool
 
 from acir_robot_xss.capabilities import Code, Gestures, JointTarget, Motion
 from acir_robot_xss_interfaces.action import Gesture, MoveJoints
@@ -12,6 +13,7 @@ from acir_robot_xss_interfaces.srv import GetCapabilities, StopJoints
 
 from ...adapters import joint_statuses_to_ros_state
 from ...common import json_text, run_node
+from .head_stream_gate import HeadStreamGate
 
 
 class MotionNode(Node):
@@ -20,6 +22,8 @@ class MotionNode(Node):
         self._motion = Motion(); self._motion.start(); self._gestures = Gestures(self._motion)
         self._initialize_homes(config)
         self._group = ReentrantCallbackGroup()
+        self._gate = HeadStreamGate()
+        self._blocked_pub = self.create_publisher(Bool, "motion/head/stream_blocked", 1)
         self._joint_pub = self.create_publisher(JointState, "motion/joint_states", 10)
         self.create_subscription(JointCommand, "motion/head/cmd_pos",
                                  lambda msg: self._position_command(msg, "head_"), 10,
@@ -27,7 +31,7 @@ class MotionNode(Node):
         self.create_subscription(JointCommand, "motion/head/cmd_stream",
                                  lambda msg: self._position_command(
                                      msg, "head_", streaming=True
-                                 ), 10, callback_group=self._group)
+                                 ), 1, callback_group=self._group)
         self.create_subscription(JointCommand, "motion/arm/cmd_pos",
                                  lambda msg: self._position_command(msg, ("left_arm_", "right_arm_")), 10,
                                  callback_group=self._group)
@@ -76,9 +80,10 @@ class MotionNode(Node):
                 message.names, message.positions, message.velocities
             )
             if streaming:
-                self._motion.set_stream_positions(targets)
+                self._gate.stream(self._motion.set_stream_positions, targets)
             else:
-                self._motion.set_positions(targets)
+                with self._gate.manual("head_" in prefixes):
+                    self._motion.set_positions(targets)
         except Exception as exc:
             self.get_logger().error(
                 f"Position command rejected: {exc}", throttle_duration_sec=5.0
@@ -90,6 +95,7 @@ class MotionNode(Node):
         )
 
     def _publish_joints(self):
+        self._blocked_pub.publish(Bool(data=self._gate.blocked))
         self._joint_pub.publish(self._joint_state())
 
     def _move_goal(self, request):
@@ -100,6 +106,10 @@ class MotionNode(Node):
             return GoalResponse.REJECT
 
     def _execute_move(self, goal):
+        with self._gate.manual(any(n.startswith("head_") for n in goal.request.names)):
+            return self._run_move(goal)
+
+    def _run_move(self, goal):
         output = MoveJoints.Result()
         try:
             timeout = goal.request.timeout or 10.0
@@ -122,6 +132,13 @@ class MotionNode(Node):
         return GoalResponse.ACCEPT if request.name in self._gestures.available else GoalResponse.REJECT
 
     def _execute_gesture(self, goal):
+        name = goal.request.name
+        uses_head = name in ("reset", "surprise") or any(
+            j.startswith("head_") for j in Gestures.REQUIREMENTS.get(name, ()))
+        with self._gate.manual(uses_head):
+            return self._run_gesture(goal)
+
+    def _run_gesture(self, goal):
         output = Gesture.Result()
         if goal.is_cancel_requested:
             goal.canceled(); output.message = "Cancelled before execution"; return output
@@ -137,7 +154,9 @@ class MotionNode(Node):
 
     def _stop(self, request, response):
         try:
-            result = self._motion.stop(request.joints)
+            with self._gate.manual(not request.joints or any(
+                    n.startswith("head_") for n in request.joints)):
+                result = self._motion.stop(request.joints)
             response.success = result.code == Code.OK; response.message = result.message
         except Exception as exc:
             response.message = str(exc)

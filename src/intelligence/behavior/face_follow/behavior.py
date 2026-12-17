@@ -61,6 +61,8 @@ class FaceFollowConfig:
         )
         if any(value <= 0 for value in positive):
             raise ValueError("Face-follow rates, gains and speeds must be positive")
+        if not .1 <= self.update_hz <= 120:
+            raise ValueError("update_hz must be in [0.1, 120]")
         if self.yaw_sign not in (-1, 1) or self.pitch_sign not in (-1, 1):
             raise ValueError("Face-follow axis signs must be -1 or 1")
         if not 0 < self.command_smoothing_alpha <= 1:
@@ -87,8 +89,10 @@ class FaceFollowConfig:
 class FaceFollow(Capability):
     """Owns no hardware; sends bounded head targets through an existing Motion."""
 
-    def __init__(self, perception, motion, config=None, *, event_bus=None):
+    def __init__(self, perception, motion, config=None, *, event_bus=None,
+                 stream_health=None):
         super().__init__()
+        self._stream_health = stream_health
         self.perception = perception
         self.motion = motion
         self.config = config or FaceFollowConfig.from_yaml()
@@ -181,11 +185,20 @@ class FaceFollow(Capability):
         with self._guard:
             self._pause_reasons.discard(str(reason).strip())
             if not self._pause_reasons:
+                if self._stream_health:
+                    self._reset_stream(time.monotonic())
                 self._transition("SEARCHING" if self._enabled else "DISABLED")
 
+    def configure(self, config):
+        with self._guard:
+            if (config.yaw_joint, config.pitch_joint) != (self.config.yaw_joint, self.config.pitch_joint):
+                raise ValueError("Re-enable face_follow to reload joint bindings")
+            self.config = config
+            self._axis_active = {"x": False, "y": False}
+            self._filtered_delta = {"x": 0., "y": 0.}
+
     def _run(self):
-        interval = 1.0 / self.config.update_hz
-        while not self._stop.wait(interval):
+        while not self._stop.wait(1.0 / self.config.update_hz):
             try:
                 self._step(time.monotonic())
             except Exception as exc:
@@ -292,6 +305,14 @@ class FaceFollow(Capability):
             self._last_command = time.monotonic()
         self._home_requested = True
 
+    def _reset_stream(self, now):
+        self._started_at = now
+        self._observation = self._last_seen = None
+        self._last_processed_sequence = None
+        self._home_requested = False
+        self._filtered_delta = {"x": 0., "y": 0.}
+        self._axis_active = {"x": False, "y": False}
+
     def _step(self, now):
         with self._guard:
             if self.state != "READY" or not self._enabled:
@@ -299,6 +320,19 @@ class FaceFollow(Capability):
             if self._pause_reasons:
                 self._transition("PAUSED")
                 return
+            if self._stream_health:
+                problem = self._stream_health(now)
+                if problem:
+                    self._reset_stream(now)
+                    self.last_error = "" if problem in ("MANUAL_OVERRIDE", "SOUND_TURN") else problem
+                    self._transition(problem if not self.last_error else "WAITING_DATA")
+                    return
+                if self._behavior_state in ("MANUAL_OVERRIDE", "SOUND_TURN", "WAITING_DATA"):
+                    self.last_error = ""
+                    self._started_at = now
+                if self._observation is None:
+                    self._transition("SEARCHING")
+                    return
             observation = self._observation
             target = observation.target if observation else None
             target_fresh = bool(
@@ -340,6 +374,8 @@ class FaceFollow(Capability):
                         "home_deferred", logging.WARNING,
                         "Face-follow home deferred: %s", exc,
                     )
+            else:
+                self._transition("SEARCHING")
 
     def get_status(self):
         with self._guard:

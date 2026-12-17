@@ -1,0 +1,13 @@
+# 与 face_detection.yaml 中的 buffalo_s 检测器共用五点定位结果。
+enabled: true
+backend: insightface
+model_file: "~/.insightface/models/buffalo_s/w600k_mbf.onnx"
+providers: [CUDAExecutionProvider, CPUExecutionProvider]
+persons_dir: "~/acir_robot_xss/data/persons"
+similarity_threshold: 0.50
+# 与第二名的最低相似度差。相近时按未知人员处理。
+min_margin: 0.08
+confirm_hits: 3
+max_recognition_hz: 8
+min_face_width: 60
+cache_embeddings: true

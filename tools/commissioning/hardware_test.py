@@ -1,18 +1,19 @@
 """Explicit robot120 commissioning: configured joints, one at a time; no origin writes."""
 from pathlib import Path
+from dataclasses import replace
 import json
 import math
 import os
+import threading
 import time
-import wave
 import logging
 import argparse
 import sys
-import numpy as np
-from acir_robot_xss.capabilities import Vision, VisionConfig, Display, DisplayConfig, Motion, MotionConfig, JointTarget
+from acir_robot_xss.capabilities import (Audio, AudioConfig, Vision, VisionConfig,
+                                         Display, DisplayConfig, Motion,
+                                         MotionConfig)
 from acir_robot_xss.capabilities._support import config_path
-from acir_robot_xss.intelligence.speech.asr.paraformer import Paraformer
-from acir_robot_xss.intelligence.speech.tts.easy_tts import EasyTTS
+from acir_robot_xss.intelligence import Speech, SpeechConfig
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -30,12 +31,13 @@ TEST_PROMPTS = {
     'vision': '接下来测试相机，将采集并保存摄像头图像。',
     'display': '接下来测试屏幕，将显示表情和文字，并检查文字自动清除。',
     'motion': '接下来测试运动功能，各个关节将依次运动并返回原位，请留出运动空间。',
-    'asr': '接下来测试语音识别，使用保存的示例音频进行识别，您暂时不需要说话。',
+    'asr': '接下来测试麦克风和语音识别。提示音结束后，请现场人员对着机器人说一句话。',
     'tts': '接下来测试语音播报，请留意是否能够清楚听到声音。',
 }
 AUTOMATIC_RESULT_TESTS = {'vision', 'asr'}
 MOTION_OPTIONS = dict(names=None, delta_deg=30, arm_delta_deg=30, speed_deg=None,
                       head_speed_deg=50, arm_speed_deg=80, pause=2, timeout=8)
+ASR_OPTIONS = dict(timeout=20)
 
 def get_speaker():
     global _speaker
@@ -164,7 +166,7 @@ def screen_test():
 
 
 def servo_initialization():
-    from tools.commissioning.motion_sequence import initialize_all_homes, run_joint_sequence
+    from tools.commissioning.motion_sequence import initialize_all_homes
     config=MotionConfig.from_yaml(config_path('motion'))
     with Motion(config) as motion:
         return initialize_all_homes(
@@ -195,19 +197,50 @@ def motion_test():
 
 
 def asr_test():
-    config=ROOT/'configs/intelligence/speech/asr.yaml'
-    engine=Paraformer(config)
+    audio_config=AudioConfig.from_yaml(config_path('audio'))
+    speech_config=replace(
+        SpeechConfig.from_yaml(config_path('speech')),
+        enable_tts=False,
+    )
+    received=[]
+    done=threading.Event()
+
+    def on_result(result):
+        text=str(result.text).strip()
+        if text:
+            received.append(result)
+            done.set()
+
+    audio=Audio(audio_config)
+    speech=Speech(audio, speech_config)
     try:
-        path=ROOT/'src/intelligence/speech/asr/models/paraformer/example/asr_example.wav'
-        with wave.open(str(path),'rb') as f:
-            sr=f.getframerate();channels=f.getnchannels();width=f.getsampwidth();audio=f.readframes(f.getnframes())
-        if sr!=16000 or width!=2:raise RuntimeError('Unexpected reference WAV format')
-        samples=np.frombuffer(audio,np.int16).astype(np.float32)/32768
-        if channels>1:samples=samples.reshape(-1,channels)[:,0]
-        text=engine.recognize(samples)
-        if not text:raise RuntimeError('Empty ASR result')
-        return {'device':engine.engine.device,'reference':str(path),'text':text}
-    finally:engine.close()
+        speech.start()
+        subscription=speech.subscribe_asr(on_result)
+        try:
+            print(
+                f'请现在说一句话，最多等待 {ASR_OPTIONS["timeout"]:g} 秒。',
+                flush=True,
+            )
+            if not done.wait(ASR_OPTIONS['timeout']):
+                status=speech.get_status()
+                raise TimeoutError(
+                    '在限定时间内没有收到有效语音识别结果；'
+                    f'ASR状态={status["asr_state"]}，'
+                    f'音频状态={status["input_status"] or "无异常信息"}'
+                )
+            result=received[0]
+            status=speech.get_status()
+            return {
+                'text':result.text,
+                'utterance_id':result.utterance_id,
+                'timeout_seconds':ASR_OPTIONS['timeout'],
+                'audio':audio.get_status(),
+                'speech':status,
+            }
+        finally:
+            subscription.close()
+    finally:
+        speech.close()
 
 
 def tts_test():
@@ -228,10 +261,15 @@ if __name__ == '__main__':
     parser.add_argument('--arm-speed-deg',type=float,default=80,help='Arm speed in degrees/sec, 1..80 (default 80)')
     parser.add_argument('--speed-deg',type=float,default=None,help='Optional common speed override; also constrained by head/arm limits')
     parser.add_argument('--pause',type=float,default=2,help='Seconds to observe after outward/return moves')
+    parser.add_argument('--asr-timeout',type=float,default=20,
+                        help='Seconds to wait for one live microphone ASR result (default 20)')
     args=parser.parse_args()
     MOTION_OPTIONS.update(names=args.joints,delta_deg=args.delta_deg,arm_delta_deg=args.arm_delta_deg,
                           speed_deg=args.speed_deg,head_speed_deg=args.head_speed_deg,
                           arm_speed_deg=args.arm_speed_deg,pause=args.pause)
+    if not math.isfinite(args.asr_timeout) or args.asr_timeout <= 0:
+        parser.error('--asr-timeout must be a positive finite number')
+    ASR_OPTIONS['timeout']=args.asr_timeout
     ensure_no_legacy_owners()
     try:
         run('servo_initialization',servo_initialization)

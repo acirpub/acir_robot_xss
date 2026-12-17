@@ -2,6 +2,10 @@ from abc import ABC, abstractmethod
 
 
 class RobotClient(ABC):
+    def intelligence(self, operation, behavior="", options=None):
+        from .errors import CliError
+        raise CliError("UNSUPPORTED", "持续行为需要 ROS 2，请将 configs/cli/config.yaml 的 backend 设为 ros2 并启动节点")
+
     @abstractmethod
     def capabilities(self): ...
 

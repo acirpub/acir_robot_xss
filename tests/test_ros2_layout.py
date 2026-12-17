@@ -40,7 +40,7 @@ class Ros2LayoutTests(unittest.TestCase):
         self.assertGreaterEqual(config.domain_id, 0)
         self.assertLessEqual(config.domain_id, 232)
         raw = (ROOT / "configs" / "ros2" / "config.yaml").read_text(encoding="utf-8")
-        self.assertIn("python_executable:", raw)
+        self.assertNotIn("python_executable:", raw)
         self.assertTrue(config.motion_home_enabled)
         self.assertEqual(config.motion_home_failure_policy, "warn")
 
@@ -127,7 +127,8 @@ class Ros2LayoutTests(unittest.TestCase):
                 self.image_width = self.image_height = 0
 
         target = FaceDetection(
-            4, (64.0, 48.0, 128.0, 96.0), .9, 12.25, 8, 640, 480
+            4, (64.0, 48.0, 128.0, 96.0), .9, 12.25, 8, 640, 480,
+            person_id="tian", landmarks=((10., 20.),) * 5,
         )
         native = FaceObservation((target,), target, 12.25, 3.0, 8)
         message = face_observation_to_ros(native, Message, "camera")
@@ -136,6 +137,9 @@ class Ros2LayoutTests(unittest.TestCase):
         self.assertAlmostEqual(message.center_x, .2)
         self.assertAlmostEqual(message.center_y, .2)
         self.assertEqual(restored.target.track_id, 4)
+        self.assertEqual(restored.target.person_id, "tian")
+        self.assertFalse(restored.target.identity_pending)
+        self.assertFalse(hasattr(message, "landmarks"))
         self.assertEqual(restored.target.bbox, target.bbox)
         self.assertEqual(restored.monotonic_time, 4.0)
 

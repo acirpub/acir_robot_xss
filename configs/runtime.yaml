@@ -1,0 +1,6 @@
+# Linux 启动、安装和 ROS 2 节点共用。路径可写 ~/anaconda3 或绝对路径。
+conda_home: auto
+env_name: acir_robot_xss
+# 仅在环境位于 <conda_home>/envs/<env_name> 以外时设置。
+env_prefix: auto
+ros_distro: jazzy

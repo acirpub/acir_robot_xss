@@ -11,3 +11,6 @@ float32 center_y
 float32 confidence
 uint32 image_width
 uint32 image_height
+# Local profile ID only. Never send photos, features or names.
+string person_id
+bool identity_pending

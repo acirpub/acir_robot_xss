@@ -1,4 +1,4 @@
-enabled: true
+# Managed startup is set in configs/intelligence/config.yaml.
 update_hz: 10
 
 # 逻辑关节方向；舵机安装反向仍由 Motion 的 direction 配置处理。

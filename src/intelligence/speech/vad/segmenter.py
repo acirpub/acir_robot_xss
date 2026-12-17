@@ -2,6 +2,23 @@
 import numpy as np
 
 
+def voiced_intervals(spans, end, audio, rate, valid_after):
+    """Clip overlapping VAD windows to the actual ASR input, excluding silence."""
+    if audio is None or end - len(audio) / rate < valid_after:
+        return ()
+    start = end - len(audio) / rate
+    merged = []
+    for a, b in sorted(spans):
+        a, b = max(start, a), min(end, b)
+        if a >= b:
+            continue
+        if merged and a <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(b, merged[-1][1]))
+        else:
+            merged.append((a, b))
+    return tuple(merged)
+
+
 class Segmenter:
     def __init__(self, sample_rate, pre_seconds, silence_seconds, min_seconds, max_seconds):
         self.pre_size = int(pre_seconds * sample_rate)

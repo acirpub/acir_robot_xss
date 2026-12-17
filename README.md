@@ -1,7 +1,38 @@
 # ACIR 小算算机器人开发系统
 
 小算算是一款教学实验机器人，能力完整、架构开放、支持创新，支持各种人工智能教学实验。
-本仓库主要描述机器人的基本能力及相关功能代码，以便于在机器人上进行应用开发。
+项目按三个层级组织机器人代码。应用可以直接使用基础能力和智能行为，无需启动智能体。
+
+| 目录 | 职责 | 示例 |
+|---|---|---|
+| [capabilities](src/capabilities/) | 硬件访问、资源独占和基础控制 | 采集音频、显示表情、控制关节 |
+| [intelligence](src/intelligence/) | 语音处理、智能感知和实时行为 | ASR、TTS、面部跟随、听声转头、主动问好 |
+| [agent](src/agent/) | 跨任务的上下文、推理、规划和执行管理 | 已建立包结构，具体功能待实现 |
+
+业务应用放在 [apps](apps/README.md)，示例保留在 `examples/`。详见[代码目录和文件结构说明](doc/代码目录和文件结构说明_20261123.md)。
+
+## Linux 运行环境
+
+统一入口为 `configs/runtime.yaml`。安装脚本、原生运行脚本、CLI、ROS 2 节点和对话示例均使用同一解析器。Ubuntu 需要系统 Python 3 及 `python3-yaml`，解析时不依赖已激活的 Conda 环境。
+
+```yaml
+conda_home: auto
+env_name: acir_robot_xss
+env_prefix: auto
+ros_distro: jazzy
+```
+
+自动模式先检查 `CONDA_EXE`，再依次检查 `~/miniconda3`、`~/anaconda3`、`~/miniforge3` 和 PATH。运行时会跳过缺少目标 Python 的安装。如果有多套同名环境，可将 `conda_home` 固定为 `~/anaconda3`。自定义环境路径用 `env_prefix`，显式指定的无效路径会报错。
+
+临时覆盖可使用 `ACIR_ROBOT_XSS_CONDA_HOME`、`ACIR_ROBOT_XSS_ENV_NAME`、`ACIR_ROBOT_XSS_ENV_PREFIX`、`ACIR_ROBOT_XSS_PYTHON` 或 `ACIR_ROBOT_XSS_ROS_DISTRO`。设置 `ACIR_ROBOT_XSS_CONFIG_DIR` 时请将 runtime.yaml 一并放到指定目录。安装时仍支持 XSS_CONDA_EXE、XSS_ENV_NAME、XSS_ENV_DIR。
+
+```bash
+cd ~/acir_robot_xss
+/usr/bin/python3 -I src/runtime/conda_env.py --python
+bash examples/dialogue_robot/run_ros2_dialogue.sh --check-env
+```
+
+第二条检查需要已构建的 ROS 2 工作区，不需要密钥，不启动节点或对话。环境配置变更在下次启动时生效。
 
 ## 已实现功能
 
@@ -27,7 +58,7 @@ Audio/Speech 额外需要 PyTorch、FunASR、Silero VAD、sounddevice、Kokoro�
 各后端依赖均在启动/实际使用时加载，单独使用 Vision 不需要 ASR/TTS 或 ROS2。
 
 安装名称为 acir-robot-xss-capabilities，正式导入命名空间为 acir_robot_xss。
-源码按用户要求直接放在 src/capabilities，不增加 src/acir_robot_xss 层。
+`src/` 直接映射到 `acir_robot_xss` 包。安装后可分别导入 `acir_robot_xss.capabilities`、`acir_robot_xss.intelligence` 和 `acir_robot_xss.agent`。
 
 ## 模型及资源
 
@@ -139,8 +170,9 @@ TTS 权重已补齐，默认中文音色为 `zf_001`。`voices` 可配置 `zf_00
 - `intelligence/perception/vision` 检测人脸、保持稳定 `track_id` 并选择目标；
 - `intelligence/behavior/face_follow` 负责迟滞死区、命令平滑、丢失保持和五秒无人回正；
 - 摄像机和舵机分别由 ROS 2 `vision_node`、`motion_node` 唯一持有；
-- 示例只订阅 `vision/image_raw`、`motion/joint_states`，并向
-  `motion/head/cmd_pos` 发布头部目标，不直接打开摄像机或串口。
+- 示例订阅 `perception/face_target`、`motion/joint_states`，向 `motion/head/cmd_stream` 发布头部目标。
+
+常驻行为由 `intelligence_node` 管理。[主动问好与运行时配置](src/intelligence/behavior/auto_greet/README.md)介绍了临时参数、配置查询和恢复默认值。参见[面部跟随](src/intelligence/behavior/face_follow/README.md)和[听声转头](src/intelligence/behavior/sound_turn/README.md)。单独运行下方示例前，请先关闭常驻面部跟随和听声转头，让出头部控制权。
 
 先启动 ROS 2 能力节点，再运行示例：
 

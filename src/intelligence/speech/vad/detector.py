@@ -26,6 +26,7 @@ class Silero:
             spans = get_speech_timestamps(self.torch.from_numpy(audio.copy()), self.model,
                                          sampling_rate=sample_rate, threshold=self.threshold,
                                          return_seconds=False)
+        self.spans = tuple((int(s["start"]), int(s["end"])) for s in spans)
         return bool(spans)
 
     def reset(self):

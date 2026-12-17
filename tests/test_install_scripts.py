@@ -10,6 +10,7 @@ BUNDLE_INSTALLER = ROOT / "install" / "bundle" / "install.sh"
 
 
 class InstallScriptTests(unittest.TestCase):
+    @unittest.skipUnless(BUNDLE_INSTALLER.is_file(), "optional offline bundle not built")
     def test_bundle_installs_named_conda_environment(self):
         text = BUNDLE_INSTALLER.read_text(encoding="utf-8")
         self.assertIn('ENV_NAME="${XSS_ENV_NAME:-acir_robot_xss}"', text)
@@ -20,8 +21,8 @@ class InstallScriptTests(unittest.TestCase):
 
     def test_online_installer_creates_same_default_environment_name(self):
         text = ONLINE_INSTALLER.read_text(encoding="utf-8")
-        self.assertIn('ENV_NAME="${XSS_ENV_NAME:-acir_robot_xss}"', text)
-        self.assertIn('$CONDA_BASE/envs/$ENV_NAME', text)
+        self.assertIn('xss_resolve_runtime "$ROOT" --install', text)
+        self.assertIn('Refusing to modify base/robot_sys', text)
         self.assertIn('conda activate %s', text)
 
     def test_shell_syntax(self):
@@ -29,6 +30,8 @@ class InstallScriptTests(unittest.TestCase):
         if not bash:
             self.skipTest("bash is not installed on this development host")
         for script in (ONLINE_INSTALLER, BUNDLE_INSTALLER):
+            if script == BUNDLE_INSTALLER and not script.is_file():
+                continue
             subprocess.run([bash, "-n", str(script)], check=True)
 
 

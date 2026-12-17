@@ -279,6 +279,37 @@ class FakeAudio:
 
 
 class AudioCapabilityTests(unittest.TestCase):
+    def test_first_output_buffer_time_without_real_audio(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock, patch
+        from capabilities.audio.devices import AudioDevices
+
+        class Stop(Exception):
+            pass
+
+        class Stream:
+            def __init__(self, **kw):
+                self.kw = kw
+
+            def __enter__(self):
+                try:
+                    for _ in range(2):
+                        self.kw["callback"](np.zeros((16, 1), np.float32), 16, None, False)
+                except Stop:
+                    self.kw["finished_callback"]()
+                return self
+
+            def __exit__(self, *args):
+                pass
+
+        fake = SimpleNamespace(OutputStream=Stream, CallbackStop=Stop)
+        devices = AudioDevices(SimpleNamespace(output_device=None))
+        with patch.dict("sys.modules", {"sounddevice": fake}), patch(
+                "capabilities.audio.devices.time", monotonic=Mock(return_value=42.)) as clock:
+            first = devices.play(np.ones(32), 16000, 1., lambda: False)
+        self.assertEqual(first, 42.)
+        clock.monotonic.assert_called_once()
+
     def test_capture_is_broadcast_as_immutable_timestamped_pcm(self):
         from capabilities import Audio, AudioConfig
 
@@ -350,6 +381,26 @@ class SpeechTests(unittest.TestCase):
         self.backend.callback(np.zeros((160, 1), np.float32), "")
         self.backend.callback(np.zeros((160, 1), np.float32), "")
 
+    def test_warmup_is_silent_and_does_not_claim_playback(self):
+        self.assertFalse(self.tts.started.is_set())
+        self.assertGreaterEqual(self.speech.warmup_tts(), 0.)
+        self.assertTrue(self.tts.started.is_set())
+        self.assertEqual(self.backend.played, [])
+        self.assertEqual(self.speech.get_status()["speak_state"], "IDLE")
+        self.assertIsNone(self.speech._task)
+
+    def test_warmup_error_does_not_poison_later_playback(self):
+        self.tts.fail = True
+        with self.assertRaises(OSError):
+            self.speech.warmup_tts()
+        self.assertFalse(self.backend.played)
+        self.tts.fail = False
+        self.backend.play = lambda *args: time.monotonic()
+        task = self.speech.speak("你好")
+        self.assertEqual(task.wait(2).code, Code.OK)
+        self.assertLessEqual(task.synthesis_started, task.pcm_ready)
+        self.assertLessEqual(task.pcm_ready, task.first_buffer)
+
     def test_asr_shared_and_disable_inflight_result(self):
         a, b = [], []
         self.speech.subscribe_asr(a.append); self.speech.subscribe_asr(b.append)
@@ -361,6 +412,25 @@ class SpeechTests(unittest.TestCase):
         self.speech.set_asr_enabled(True); self.feed()
         until(lambda: a and b)
         self.assertEqual(a[0].utterance_id, b[0].utterance_id)
+        self.assertTrue(a[0].speech_intervals)
+        start, end = a[0].speech_intervals[0]
+        self.assertAlmostEqual(end - start, .01, places=4)
+        self.assertLessEqual(end, time.monotonic())
+
+    def test_proactive_speech_requires_quiet_and_preserves_asr(self):
+        with self.assertRaises(CapabilityError):
+            self.speech.speak("hello", quiet_seconds=0.)
+        self.backend.callback(np.ones((160, 1), np.float32), "")
+        until(lambda: self.speech.get_status()["speech_active"])
+        epoch = self.speech._epoch
+        with self.assertRaises(CapabilityError) as error:
+            self.speech.speak("hello", quiet_seconds=0.)
+        self.assertEqual(error.exception.code, Code.BUSY)
+        self.assertEqual(self.speech._epoch, epoch)
+        self.backend.callback(np.zeros((160, 1), np.float32), "")
+        self.backend.callback(np.zeros((160, 1), np.float32), "")
+        until(lambda: self.speech.get_status()["quiet_seconds"] >= .02)
+        self.assertEqual(self.speech.speak("hello", quiet_seconds=.01).wait().code, Code.OK)
 
     def test_busy_and_cancel_does_not_release_while_synthesis_active(self):
         self.tts.block = True

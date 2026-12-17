@@ -170,6 +170,26 @@ class Ros2Client(RobotClient):
                                      service.Request(region=region))
         return self._response(response)
 
+    def intelligence(self, operation, behavior="", options=None):
+        if not self.runtime.nodes.get("intelligence", True):
+            raise CliError("UNSUPPORTED", "ROS 2 intelligence 节点已在配置中关闭")
+        if operation == "list":
+            return self._capability("intelligence")
+        if operation in ("status", "config"):
+            service = self.service_types.GetBehaviorStatus
+            response = self.runtime.call(service, f"intelligence/get_{operation}",
+                                         service.Request(behavior=behavior))
+            self._response(response)
+            return json.loads(response.json)
+        service = self.service_types.ControlBehavior
+        response = self.runtime.call(service, "intelligence/control",
+                                     service.Request(behavior=behavior, command=operation,
+                                                     config_json=json.dumps(options or {}, allow_nan=False,
+                                                                            ensure_ascii=False)),
+                                     timeout=self.command_timeout)
+        self._response(response)
+        return {"behavior": behavior, "state": response.state, "message": response.message}
+
     def gesture(self, name, angle=None, bypass_cooldown=False):
         action = self.action_types.Gesture
         response = self.runtime.action(action, "motion/gesture", action.Goal(

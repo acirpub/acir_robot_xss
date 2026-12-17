@@ -2,9 +2,8 @@
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
-CONDA_HOME="${ACIR_ROBOT_XSS_CONDA_HOME:-$HOME/miniconda3}"
-ROS_DISTRO_NAME="${ACIR_ROBOT_XSS_ROS_DISTRO:-jazzy}"
-CONDA_SH="$CONDA_HOME/etc/profile.d/conda.sh"
+source "$ROOT/tools/runtime.sh"
+xss_resolve_runtime "$ROOT"
 ROS_SETUP="/opt/ros/$ROS_DISTRO_NAME/setup.bash"
 WORKSPACE_SETUP="$ROOT/ros2_ws/install/setup.bash"
 PROGRAM="$ROOT/examples/dialogue_robot/ros2_dialogue_robot.py"
@@ -22,7 +21,7 @@ done
 # therefore must not be used for this ROS 2 client example.
 set +u
 source "$CONDA_SH"
-conda activate acir_robot_xss
+conda activate "$ENV_DIR"
 source "$ROS_SETUP"
 source "$WORKSPACE_SETUP"
 set -u
@@ -30,13 +29,8 @@ set -u
 unset PYTHONHOME
 export PYTHONNOUSERSITE=1
 
-if [[ -z "${LLM_API_KEY:-}" ]]; then
-    printf 'LLM_API_KEY is not set. Export it in the current shell before running this example.\n' >&2
-    exit 1
-fi
-
 # The checked-in ROS configuration is authoritative for this example.
-mapfile -t ROS_VALUES < <(python - "$ROS_CONFIG" <<'PY'
+mapfile -t ROS_VALUES < <("$CONDA_PYTHON" - "$ROS_CONFIG" <<'PY'
 import sys
 import yaml
 
@@ -52,11 +46,22 @@ else
     unset RMW_IMPLEMENTATION
 fi
 
-python -c 'import rclpy; from acir_robot_xss_interfaces import action, msg, srv' \
+"$CONDA_PYTHON" -c 'import rclpy; from acir_robot_xss_interfaces import action, msg, srv' \
     || {
         printf 'ROS 2 Python imports failed after loading %s and %s\n' \
             "$ROS_SETUP" "$WORKSPACE_SETUP" >&2
         exit 1
     }
 
-exec python "$PROGRAM" "$@"
+if [[ "${1:-}" == --check-env ]]; then
+    printf 'Python: %s\nROS: %s\nDomain: %s\nRMW: %s\nROS imports OK\n' \
+        "$CONDA_PYTHON" "$ROS_DISTRO_NAME" "$ROS_DOMAIN_ID" "${RMW_IMPLEMENTATION:-default}"
+    exit 0
+fi
+
+if [[ -z "${LLM_API_KEY:-}" ]]; then
+    printf 'LLM_API_KEY is not set. Export it in the current shell before running this example.\n' >&2
+    exit 1
+fi
+
+exec "$CONDA_PYTHON" "$PROGRAM" "$@"

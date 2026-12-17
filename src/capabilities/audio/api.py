@@ -99,7 +99,7 @@ class Audio(Capability):
         return self._events.subscribe(callback, capacity)
 
     def play(self, samples, sample_rate, speed=1.0, interrupted=lambda: False):
-        """Synchronously play PCM for a higher-level Speech or Media task."""
+        """Play PCM synchronously. Return the first buffer monotonic time when available."""
         positive(sample_rate, "sample_rate")
         speed = positive(speed, "speed")
         with self._guard:
@@ -108,7 +108,7 @@ class Audio(Capability):
             raise CapabilityError(Code.BUSY, "Audio playback already active")
         self._playing = True
         try:
-            self._backend.play(samples, sample_rate, speed, interrupted)
+            return self._backend.play(samples, sample_rate, speed, interrupted)
         finally:
             self._playing = False
             self._play_guard.release()

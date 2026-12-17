@@ -1,5 +1,6 @@
-"""Architecture guardrails for the capabilities/intelligence/runtime split."""
+"""Architecture guardrails for capabilities, intelligence and agent packages."""
 
+from importlib import import_module
 from pathlib import Path
 import sys
 import threading
@@ -16,6 +17,16 @@ from runtime import Event, EventBus, ServiceManager
 
 
 class ArchitectureLayoutTests(unittest.TestCase):
+    def test_agent_packages_and_config(self):
+        for name in ("context", "reasoning", "planning", "executive",
+                     "memory", "knowledge", "skills", "models"):
+            with self.subTest(module=name):
+                module = import_module(f"agent.{name}")
+                self.assertEqual(Path(module.__file__).resolve(),
+                                 ROOT / "src" / "agent" / name / "__init__.py")
+        config = ROOT / "configs" / "agent" / "config.yaml"
+        self.assertIsInstance(yaml.safe_load(config.read_text(encoding="utf-8")), dict)
+
     def test_high_rate_diagnostics_are_debug_level(self):
         face_entry = (
             ROOT / "src/intelligence/behavior/face_follow/face_follow.py"
@@ -49,6 +60,8 @@ class ArchitectureLayoutTests(unittest.TestCase):
             "src/intelligence/vision",
             "src/intelligence/audition",
             "src/intelligence/multimodal",
+            "src/intelligence/context",
+            "src/intelligence/reasoning",
             "configs/camera",
             "configs/screen",
             "configs/speech",

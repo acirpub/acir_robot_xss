@@ -17,9 +17,16 @@ except ImportError:  # Source-tree tests
     from capabilities.types import CapabilityError, Code, Result
 from .text_normalizer import normalize, segments
 from .types import AsrResult
-from .vad.segmenter import Segmenter
+from .vad.segmenter import Segmenter, voiced_intervals
 
 log = logging.getLogger(__name__)
+
+
+class SpeechTask(Task):
+    """First audio chunk timestamps in the host monotonic clock, in seconds."""
+    synthesis_started: float | None = None
+    pcm_ready: float | None = None
+    first_buffer: float | None = None
 
 
 @dataclass(frozen=True)
@@ -94,6 +101,8 @@ class Speech(Capability):
         self._epoch = 0
         self._speaking = False
         self._recognizing = False
+        self._voice_active = False
+        self._last_activity = self._last_vad = 0.
         self._task = None
         self._last_audio = 0.0
         self._dropped = 0
@@ -156,8 +165,23 @@ class Speech(Capability):
                     self._owns_audio = False
                 raise
 
+    def warmup_tts(self):
+        """Prime a resident synthesizer once before serving clients, without playing audio."""
+        with self._guard:
+            self._require_ready()
+            if self._tts is None:
+                return None
+            if self._task and not self._task.done:
+                raise CapabilityError(Code.BUSY, "Speech playback already active")
+            started = time.monotonic()
+            self._tts.synthesize(normalize("您好，欢迎您的到来！"), self.config.voice)
+            return time.monotonic() - started
+
     def _flush(self):
         self._epoch += 1
+        self._voice_active = False
+        self._last_activity = time.monotonic()
+        self._last_vad = 0.
         while True:
             try:
                 self._queue.get_nowait()
@@ -177,7 +201,8 @@ class Speech(Capability):
             self._input_status = "Invalid audio block"
             return
         try:
-            self._queue.put_nowait((self._epoch, mono.copy()))
+            self._queue.put_nowait((self._epoch, mono.copy(), frame.monotonic_time,
+                                    frame.sequence, bool(frame.status)))
         except queue.Full:
             self._dropped += 1
             self._flush()
@@ -192,10 +217,13 @@ class Speech(Capability):
         epoch = -1
         hop = int(c.check_interval * sample_rate)
         window_size = int(c.window_seconds * sample_rate)
+        previous = None
+        spans = []
+        valid_after = 0.
         try:
             while not self._stop.is_set():
                 try:
-                    block_epoch, block = self._queue.get(timeout=.1)
+                    block_epoch, block, captured, sequence, fault = self._queue.get(timeout=.1)
                 except queue.Empty:
                     continue
                 if block_epoch != self._epoch:
@@ -206,12 +234,35 @@ class Speech(Capability):
                     self._vad.reset()
                     window = np.empty(0, dtype=np.float32)
                     pending = window.copy()
+                    spans.clear()
+                    previous = None
+                    valid_after = 0.
+                # A discontinuity invalidates direction matching, not ASR itself.
+                if fault or (previous and (sequence != previous[0] + 1 or
+                        abs(captured - previous[1] - block.size / sample_rate) > .2)):
+                    valid_after = captured
+                previous = sequence, captured
                 pending = np.concatenate((pending, block))
                 while pending.size >= hop:
                     chunk, pending = pending[:hop], pending[hop:]
                     window = np.concatenate((window, chunk))[-window_size:]
                     speech = self._vad.speech(window, sample_rate)
+                    end = captured - pending.size / sample_rate
+                    if speech:
+                        origin = end - window.size / sample_rate
+                        spans.extend((origin + a / sample_rate, origin + b / sample_rate)
+                                     for a, b in getattr(self._vad, "spans", [(0, window.size)]))
                     audio = segmenter.feed(chunk, speech)
+                    with self._guard:
+                        if epoch != self._epoch or self._speaking or not self._enabled:
+                            break
+                        self._last_vad = end
+                        self._voice_active = bool(speech or segmenter.total)
+                        if self._voice_active or audio is not None:
+                            self._last_activity = time.monotonic()
+                    if not segmenter.total:
+                        intervals = voiced_intervals(spans, end, audio, sample_rate, valid_after)
+                        spans.clear()
                     if audio is None:
                         continue
                     with self._guard:
@@ -223,10 +274,12 @@ class Speech(Capability):
                         with self._guard:
                             if text and epoch == self._epoch and self._enabled and not self._speaking:
                                 self._events.publish((
-                                    epoch, AsrResult(uuid.uuid4().hex, text, time.time())
+                                    epoch, AsrResult(uuid.uuid4().hex, text, time.time(), intervals)
                                 ))
                     finally:
-                        self._recognizing = False
+                        with self._guard:
+                            self._recognizing = False
+                            self._last_activity = time.monotonic()
         except Exception as exc:
             self.last_error, self.state = str(exc), "ERROR"
             log.exception("Speech ASR worker failed")
@@ -257,7 +310,14 @@ class Speech(Capability):
                 self._flush()
         return Result()
 
-    def speak(self, text, voice="", speed=1):
+    def _quiet_seconds(self):
+        now = time.monotonic()
+        if (not self._enabled or self._speaking or self._recognizing or self._voice_active
+                or not self._last_vad or now - self._last_vad > max(1., 2 * self.config.check_interval)):
+            return -1.
+        return max(0., now - self._last_activity)
+
+    def speak(self, text, voice="", speed=1, *, quiet_seconds=None):
         if not isinstance(text, str) or not text.strip():
             raise CapabilityError(Code.INVALID_ARGUMENT, "Nonempty text required")
         speed = positive(speed, "speed")
@@ -272,7 +332,11 @@ class Speech(Capability):
                 raise CapabilityError(Code.UNSUPPORTED, "TTS is disabled in this deployment")
             if self._task and not self._task.done:
                 raise CapabilityError(Code.BUSY, "Speech playback already active")
-            task = self._task = Task()
+            if quiet_seconds is not None:
+                quiet_seconds = positive(quiet_seconds, "quiet_seconds", allow_zero=True)
+                if self._quiet_seconds() < quiet_seconds:
+                    raise CapabilityError(Code.BUSY, "No quiet listening window for greeting")
+            task = self._task = SpeechTask()
             self._speaking = True
             self._flush()
             deadline = time.monotonic() + self.config.max_speak_seconds
@@ -281,15 +345,21 @@ class Speech(Capability):
             def interrupted():
                 return task.cancelled.is_set() or time.monotonic() >= deadline or self._stop.is_set()
             try:
-                for part in segments(normalize(text)):
+                for index, part in enumerate(segments(normalize(text))):
                     if interrupted():
                         break
                     task.feedback = "SYNTHESIZING"
+                    if index == 0:
+                        task.synthesis_started = time.monotonic()
                     audio, rate = self._tts.synthesize(part, voice)
+                    if index == 0:
+                        task.pcm_ready = time.monotonic()
                     if interrupted():
                         break
                     task.feedback = "PLAYING"
-                    self.audio.play(audio, rate, speed, interrupted)
+                    first_buffer = self.audio.play(audio, rate, speed, interrupted)
+                    if index == 0 and isinstance(first_buffer, float):
+                        task.first_buffer = first_buffer
                 if task.cancelled.is_set() or self._stop.is_set():
                     return Result(Code.CANCELLED, "Playback cancelled")
                 if time.monotonic() >= deadline:
@@ -313,6 +383,8 @@ class Speech(Capability):
             )
             return {
                 "asr_state": asr_state,
+                "speech_active": self._voice_active,
+                "quiet_seconds": self._quiet_seconds(),
                 "speak_state": (self._task.feedback or "SYNTHESIZING") if self._speaking else "IDLE",
                 "lifecycle": self.state,
                 "last_error": self.last_error,

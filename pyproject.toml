@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "acir-robot-xss-capabilities"
 version = "0.1.0"
-description = "Native, ROS-independent robot capabilities"
+description = "Robot capabilities, intelligent behaviors and agent packages"
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "PyYAML>=6"]
 
@@ -15,6 +15,7 @@ xiaosuansuan = "acir_robot_xss.cli.main:main"
 [project.optional-dependencies]
 vision = ["opencv-python>=4.8", "onnxruntime-gpu>=1.24"]
 audio = ["sounddevice>=0.4"]
+sound-turn = ["pyusb>=1.2"]
 display = ["opencv-python>=4.8", "Pillow>=10"]
 motion = ["pyserial>=3.5"]
 input = ["evdev>=1.6; platform_system == 'Linux'"]
@@ -22,7 +23,54 @@ speech = ["funasr>=1.2", "silero-vad"]
 
 [tool.setuptools]
 package-dir = {"acir_robot_xss" = "src"}
-packages = ["acir_robot_xss", "acir_robot_xss.capabilities", "acir_robot_xss.capabilities.audio", "acir_robot_xss.capabilities.vision", "acir_robot_xss.capabilities.input", "acir_robot_xss.capabilities.input.sources", "acir_robot_xss.capabilities.motion", "acir_robot_xss.capabilities.motion.head", "acir_robot_xss.capabilities.motion.arm", "acir_robot_xss.capabilities.motion.hand", "acir_robot_xss.capabilities.motion.mobility", "acir_robot_xss.capabilities.motion.gestures", "acir_robot_xss.capabilities.motion.drivers", "acir_robot_xss.capabilities.motion.drivers.servo", "acir_robot_xss.capabilities.display", "acir_robot_xss.capabilities.display.backends", "acir_robot_xss.capabilities.display.expression", "acir_robot_xss.intelligence", "acir_robot_xss.intelligence.speech", "acir_robot_xss.intelligence.speech.asr", "acir_robot_xss.intelligence.speech.tts", "acir_robot_xss.intelligence.speech.vad", "acir_robot_xss.intelligence.perception", "acir_robot_xss.intelligence.perception.vision", "acir_robot_xss.intelligence.perception.vision.face_detection", "acir_robot_xss.intelligence.perception.vision.face_tracking", "acir_robot_xss.intelligence.perception.audition", "acir_robot_xss.intelligence.perception.multimodal", "acir_robot_xss.intelligence.behavior", "acir_robot_xss.intelligence.behavior.face_follow", "acir_robot_xss.intelligence.context", "acir_robot_xss.intelligence.reasoning", "acir_robot_xss.runtime", "acir_robot_xss.runtime.events", "acir_robot_xss.cli", "acir_robot_xss.cli.commands"]
+packages = [
+    "acir_robot_xss",
+    "acir_robot_xss.capabilities",
+    "acir_robot_xss.capabilities.audio",
+    "acir_robot_xss.capabilities.vision",
+    "acir_robot_xss.capabilities.input",
+    "acir_robot_xss.capabilities.input.sources",
+    "acir_robot_xss.capabilities.motion",
+    "acir_robot_xss.capabilities.motion.head",
+    "acir_robot_xss.capabilities.motion.arm",
+    "acir_robot_xss.capabilities.motion.hand",
+    "acir_robot_xss.capabilities.motion.mobility",
+    "acir_robot_xss.capabilities.motion.gestures",
+    "acir_robot_xss.capabilities.motion.drivers",
+    "acir_robot_xss.capabilities.motion.drivers.servo",
+    "acir_robot_xss.capabilities.display",
+    "acir_robot_xss.capabilities.display.backends",
+    "acir_robot_xss.capabilities.display.expression",
+    "acir_robot_xss.intelligence",
+    "acir_robot_xss.intelligence.speech",
+    "acir_robot_xss.intelligence.speech.asr",
+    "acir_robot_xss.intelligence.speech.tts",
+    "acir_robot_xss.intelligence.speech.vad",
+    "acir_robot_xss.intelligence.perception",
+    "acir_robot_xss.intelligence.perception.vision",
+    "acir_robot_xss.intelligence.perception.vision.face_detection",
+    "acir_robot_xss.intelligence.perception.vision.face_tracking",
+    "acir_robot_xss.intelligence.perception.vision.face_recognition",
+    "acir_robot_xss.intelligence.perception.audition",
+    "acir_robot_xss.intelligence.perception.multimodal",
+    "acir_robot_xss.intelligence.behavior",
+    "acir_robot_xss.intelligence.behavior.face_follow",
+    "acir_robot_xss.intelligence.behavior.sound_turn",
+    "acir_robot_xss.intelligence.behavior.auto_greet",
+    "acir_robot_xss.agent",
+    "acir_robot_xss.agent.context",
+    "acir_robot_xss.agent.reasoning",
+    "acir_robot_xss.agent.planning",
+    "acir_robot_xss.agent.executive",
+    "acir_robot_xss.agent.memory",
+    "acir_robot_xss.agent.knowledge",
+    "acir_robot_xss.agent.skills",
+    "acir_robot_xss.agent.models",
+    "acir_robot_xss.runtime",
+    "acir_robot_xss.runtime.events",
+    "acir_robot_xss.cli",
+    "acir_robot_xss.cli.commands",
+]
 include-package-data = false
 
 [tool.setuptools.package-data]
@@ -31,15 +79,17 @@ include-package-data = false
 "acir_robot_xss.intelligence" = ["**/*.yaml", "**/*.json", "**/*.txt", "**/*.md", "**/models/**/*"]
 
 [tool.setuptools.data-files]
-"share/acir_robot_xss/configs" = ["configs/robot.yaml"]
+"share/acir_robot_xss/configs" = ["configs/robot.yaml", "configs/runtime.yaml"]
+"share/acir_robot_xss/configs/agent" = ["configs/agent/config.yaml"]
 "share/acir_robot_xss/configs/capabilities/audio" = ["configs/capabilities/audio/N2601.yaml", "configs/capabilities/audio/M2601.yaml"]
 "share/acir_robot_xss/configs/profiles" = ["configs/profiles/N2601.yaml", "configs/profiles/M2601.yaml"]
 "share/acir_robot_xss/configs/capabilities/vision" = ["configs/capabilities/vision/N2601.yaml", "configs/capabilities/vision/M2601.yaml"]
 "share/acir_robot_xss/configs/capabilities/input" = ["configs/capabilities/input/N2601.yaml", "configs/capabilities/input/M2601.yaml"]
 "share/acir_robot_xss/configs/capabilities/motion" = ["configs/capabilities/motion/N2601.yaml", "configs/capabilities/motion/M2601.yaml", "configs/capabilities/motion/gestures.yaml"]
 "share/acir_robot_xss/configs/capabilities/display" = ["configs/capabilities/display/config.yaml", "configs/capabilities/display/catalog.yaml"]
+"share/acir_robot_xss/configs/intelligence" = ["configs/intelligence/config.yaml"]
 "share/acir_robot_xss/configs/intelligence/speech" = ["configs/intelligence/speech/config.yaml", "configs/intelligence/speech/asr.yaml", "configs/intelligence/speech/vad.yaml", "configs/intelligence/speech/tts.yaml", "configs/intelligence/speech/hotwords.txt"]
-"share/acir_robot_xss/configs/intelligence/perception/vision" = ["configs/intelligence/perception/vision/face_detection.yaml"]
-"share/acir_robot_xss/configs/intelligence/behavior" = ["configs/intelligence/behavior/face_follow.yaml"]
+"share/acir_robot_xss/configs/intelligence/perception/vision" = ["configs/intelligence/perception/vision/face_detection.yaml", "configs/intelligence/perception/vision/face_recognition.yaml"]
+"share/acir_robot_xss/configs/intelligence/behavior" = ["configs/intelligence/behavior/face_follow.yaml", "configs/intelligence/behavior/sound_turn.yaml", "configs/intelligence/behavior/auto_greet.yaml"]
 "share/acir_robot_xss/configs/ros2" = ["configs/ros2/config.yaml"]
 "share/acir_robot_xss/configs/cli" = ["configs/cli/config.yaml"]

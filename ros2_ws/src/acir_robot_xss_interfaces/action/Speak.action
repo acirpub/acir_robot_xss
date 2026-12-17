@@ -1,6 +1,9 @@
 string text
 string voice
 float32 speed
+# Opt in for low priority greetings. Ordinary speech remains unconditional.
+bool require_quiet
+float32 quiet_seconds
 ---
 bool success
 string message

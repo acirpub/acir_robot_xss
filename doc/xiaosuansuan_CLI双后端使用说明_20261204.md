@@ -24,6 +24,50 @@ cli:
 
 配置值只能是 `direct` 或 `ros2`。配置错误时 CLI 会拒绝运行，不会自动切换后端。
 
+### 智能行为管理（仅 ros2）
+
+先启动 ROS 2。默认启动常驻 `intelligence_node`，面部跟随默认关闭。
+
+```bash
+xiaosuansuan intelligence list                 # 列出注册配置
+xiaosuansuan intelligence status               # 所有行为的当前状态
+xiaosuansuan intelligence enable face_follow   # 开始跟随，命令返回后继续运行
+xiaosuansuan intelligence status face_follow   # 查询当前状态、目标和错误
+xiaosuansuan intelligence pause face_follow    # 暂停，保留实例
+xiaosuansuan intelligence resume face_follow   # 解除显式暂停
+xiaosuansuan intelligence disable face_follow  # 关闭，不触发回零
+xiaosuansuan intelligence enable sound_turn    # 听到问候向声源转头
+xiaosuansuan intelligence status sound_turn    # 原始 DOA、有效样本数、目标与判定原因
+xiaosuansuan intelligence pause sound_turn
+xiaosuansuan intelligence resume sound_turn
+xiaosuansuan intelligence disable sound_turn
+xiaosuansuan intelligence enable auto_greet --greeting "欢迎来到实验室！" --set motion.enabled=false
+xiaosuansuan intelligence configure auto_greet --config ~/visit.yaml --set policy.cooldown_seconds=60
+xiaosuansuan intelligence config auto_greet    # 查看生效配置
+xiaosuansuan intelligence configure auto_greet --reset
+xiaosuansuan intelligence disable auto_greet
+```
+
+### 本机人员档案
+
+在运行视觉节点的机器人上执行，使用相同的用户和配置目录。人员管理命令直接读写本机文件，无需启动 ROS 2。照片路径支持绝对路径和相对路径。
+
+```bash
+xiaosuansuan person add tian --name "田老师" --salutation "田老师" --photo ~/photos/tian.jpg
+xiaosuansuan person add-photo tian ~/photos/tian2.jpg
+xiaosuansuan person list
+xiaosuansuan person reload
+# 仅在需要删除登记档案、照片副本和缓存时执行
+# xiaosuansuan person remove tian
+```
+
+按称呼问好仍需启用 `auto_greet`，配置与排查见[人员登记和称呼](../src/intelligence/behavior/auto_greet/README.md)。
+
+`enable` 和 `configure` 支持 `--config`、可重复的 `--set`。详见[主动问好与动态配置](../src/intelligence/behavior/auto_greet/README.md)。运行时开关不会写回 YAML。默认启动策略和动作优先规则见[面部跟随说明](../src/intelligence/behavior/face_follow/README.md)。
+听声转头需支持方向检测的麦克风阵列，安装和标定见[听声转头说明](../src/intelligence/behavior/sound_turn/README.md)。
+服务为当前命名空间下的 `intelligence/get_capabilities`、`intelligence/get_status`、
+`intelligence/get_config`、`intelligence/control`。心跳话题为 `intelligence/status`。
+
 ## 命令保持不变
 
 ```bash

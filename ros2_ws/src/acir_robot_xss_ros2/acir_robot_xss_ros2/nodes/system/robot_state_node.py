@@ -21,6 +21,7 @@ class RobotStateNode(Node):
         self.create_subscription(DisplayStatus, "display/status", lambda m: self._record("display", m), 10)
         self.create_subscription(InputStatus, "input/status", lambda m: self._record("input", m), 10)
         self.create_subscription(DiagnosticArray, "vision/status", lambda m: self._record("vision", m), 10)
+        self.create_subscription(DiagnosticArray, "intelligence/status", lambda m: self._record("intelligence", m), 10)
         self.create_subscription(JointState, "motion/joint_states", lambda m: self._record("motion", m), 10)
         self.create_service(GetRobotInfo, "robot/get_info", self._info)
         self.create_timer(1.0 / config.status_hz, self._publish)

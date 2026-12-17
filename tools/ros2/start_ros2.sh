@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PROJECT_DIR="${ACIR_ROBOT_XSS_HOME:-$HOME/acir_robot_xss}"
-CONDA_HOME="${ACIR_ROBOT_XSS_CONDA_HOME:-$HOME/miniconda3}"
-ROS_DISTRO_NAME="${ACIR_ROBOT_XSS_ROS_DISTRO:-jazzy}"
+PROJECT_DIR="${ACIR_ROBOT_XSS_HOME:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)}"
 TMUX_SESSION="${ACIR_ROBOT_XSS_ROS2_TMUX_SESSION:-acir_robot_xss_ros2}"
 TMUX_HISTORY_LIMIT="${ACIR_ROBOT_XSS_ROS2_TMUX_HISTORY_LIMIT:-100000}"
 MANAGE_WINDOW="manage"
@@ -13,7 +11,7 @@ OLD_PID_FILE="$STATE_DIR/robot_launch.pid"
 LOG_FILE="$STATE_DIR/robot_launch.log"
 CONFIG_DIR="${ACIR_ROBOT_XSS_CONFIG_DIR:-$PROJECT_DIR/configs}"
 CONFIG_FILE="${ACIR_ROBOT_XSS_ROS2_CONFIG:-$CONFIG_DIR/ros2/config.yaml}"
-KNOWN_NODES=(speech vision display motion input robot_state)
+KNOWN_NODES=(speech vision display motion input robot_state intelligence)
 
 notify() {
     if command -v notify-send >/dev/null 2>&1; then
@@ -80,7 +78,8 @@ if [[ -s "$OLD_PID_FILE" ]]; then
     rm -f "$OLD_PID_FILE"
 fi
 
-CONDA_SH="$CONDA_HOME/etc/profile.d/conda.sh"
+source "$PROJECT_DIR/tools/runtime.sh"
+xss_resolve_runtime "$PROJECT_DIR"
 ROS_SETUP="/opt/ros/$ROS_DISTRO_NAME/setup.bash"
 WORKSPACE_SETUP="$PROJECT_DIR/ros2_ws/install/setup.bash"
 
@@ -103,10 +102,12 @@ fi
 
 # Read the enabled-node list from the same YAML consumed by robot.launch.py.
 # This avoids creating dead windows for capabilities disabled by the profile.
+set +u
 source "$CONDA_SH"
-conda activate acir_robot_xss
+conda activate "$ENV_DIR"
+set -u
 mapfile -t ENABLED_NODES < <(
-    python -c 'import sys, yaml
+    "$CONDA_PYTHON" -c 'import sys, yaml
 path, *known = sys.argv[1:]
 data = (yaml.safe_load(open(path, encoding="utf-8")) or {}).get("ros2", {})
 if data.get("enabled", True):
@@ -134,6 +135,11 @@ tmux new-session -d -s "$TMUX_SESSION" -n bootstrap "bash -lc 'exec sleep infini
 tmux set-option -t "$TMUX_SESSION" mouse on >/dev/null
 tmux set-option -t "$TMUX_SESSION" history-limit "$TMUX_HISTORY_LIMIT" >/dev/null
 tmux set-option -t "$TMUX_SESSION" renumber-windows on >/dev/null
+# A pre-existing tmux server can have a different CONDA_EXE or PATH.
+tmux set-environment -t "$TMUX_SESSION" ACIR_ROBOT_XSS_HOME "$PROJECT_DIR"
+tmux set-environment -t "$TMUX_SESSION" ACIR_ROBOT_XSS_CONFIG_DIR "$CONFIG_DIR"
+tmux set-environment -t "$TMUX_SESSION" ACIR_ROBOT_XSS_CONDA_HOME "$CONDA_HOME"
+tmux set-environment -t "$TMUX_SESSION" ACIR_ROBOT_XSS_PYTHON "$CONDA_PYTHON"
 for key in DISPLAY XAUTHORITY WAYLAND_DISPLAY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS; do
     value="${!key:-}"
     if [[ -n "$value" ]]; then
@@ -152,14 +158,14 @@ for node in "${ENABLED_NODES[@]}"; do
     printf -v pipe_command 'tee -a %q >> %q' "$node_log" "$LOG_FILE"
     tmux pipe-pane -o -t "$target" "$pipe_command"
 
-    node_command="set -eo pipefail; source $(shell_quote "$CONDA_SH"); conda activate acir_robot_xss; source $(shell_quote "$ROS_SETUP"); source $(shell_quote "$WORKSPACE_SETUP"); cd $(shell_quote "$PROJECT_DIR"); exec ros2 launch acir_robot_xss_ros2 robot.launch.py config_file:=$(shell_quote "$CONFIG_FILE") node_name:=$node"
+    node_command="set -eo pipefail; source $(shell_quote "$CONDA_SH"); conda activate $(shell_quote "$ENV_DIR"); source $(shell_quote "$ROS_SETUP"); source $(shell_quote "$WORKSPACE_SETUP"); cd $(shell_quote "$PROJECT_DIR"); exec ros2 launch acir_robot_xss_ros2 robot.launch.py config_file:=$(shell_quote "$CONFIG_FILE") node_name:=$node"
     printf -v node_shell 'bash -lc %q' "$node_command"
     tmux respawn-pane -k -t "$target" "$node_shell"
 done
 
 STARTED_WINDOWS=("${ENABLED_NODES[@]}")
 
-manage_command="source $(shell_quote "$CONDA_SH"); conda activate acir_robot_xss; source $(shell_quote "$ROS_SETUP"); source $(shell_quote "$WORKSPACE_SETUP"); export ACIR_ROBOT_XSS_ROS2_CONFIG=$(shell_quote "$CONFIG_FILE"); cd $(shell_quote "$PROJECT_DIR"); exec bash -i"
+manage_command="source $(shell_quote "$CONDA_SH"); conda activate $(shell_quote "$ENV_DIR"); source $(shell_quote "$ROS_SETUP"); source $(shell_quote "$WORKSPACE_SETUP"); export ACIR_ROBOT_XSS_ROS2_CONFIG=$(shell_quote "$CONFIG_FILE"); cd $(shell_quote "$PROJECT_DIR"); exec bash -i"
 printf -v manage_shell 'bash -lc %q' "$manage_command"
 tmux new-window -d -t "$TMUX_SESSION" -n "$MANAGE_WINDOW" "$manage_shell"
 

@@ -1,0 +1,37 @@
+# 每次到访问好一次。仅在持续收到无人脸的有效画面时结束本次到访。
+detection:
+  min_confidence: 0.65
+  min_face_width_ratio: 0.10
+  center_x_min: 0.25
+  center_x_max: 0.75
+presence:
+  appear_seconds: 0.7
+  disappear_seconds: 5.0
+  max_observation_age_seconds: 0.5
+policy:
+  cooldown_seconds: 30.0
+  max_wait_seconds: 3.0
+  quiet_seconds: 1.0
+  once_per_visit: true
+identity:
+  enabled: true
+  wait_seconds: 1.5
+  greet_unknown: true
+  person_cooldown_seconds: 300
+speech:
+  enabled: true
+  known_greetings:
+    - "{salutation}，您好！"
+    - "{salutation}，很高兴见到您！"
+    - "{salutation}，欢迎您的到来！"
+  random: true
+  greetings:
+    - "您好，很高兴见到您！"
+    - "您好，我是小算算！"
+expression:
+  enabled: true
+  name: happy
+  restore_previous: true
+motion:
+  enabled: true
+  gesture: greet

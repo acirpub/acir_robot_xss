@@ -9,6 +9,7 @@ find_package(std_msgs REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/AsrResult.msg"
+  "msg/TimedAsrResult.msg"
   "msg/SpeechStatus.msg"
   "msg/DisplayStatus.msg"
   "msg/InputEvent.msg"
@@ -24,6 +25,8 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/Capture.srv"
   "srv/StopJoints.srv"
   "srv/GetRobotInfo.srv"
+  "srv/ControlBehavior.srv"
+  "srv/GetBehaviorStatus.srv"
   "action/Speak.action"
   "action/MoveJoints.action"
   "action/Gesture.action"

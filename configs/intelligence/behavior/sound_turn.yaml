@@ -1,0 +1,15 @@
+# greeting 仅响应完整问候，speech 响应任意非空、具有有效 VAD 时间的识别结果。
+trigger: greeting
+phrases: [你好, 小算算你好, 你好小算算, 你好算算, 算算你好]
+# 旧版 120 的头顶阵列标定。换机需测量正前方 DOA，向左增大用 1，向右增大用 -1。
+mount: head  # head 随头转动，body 固定在躯干
+front_deg: 82
+sign: 1
+sample_hz: 10
+max_age_seconds: 8
+cooldown_seconds: 5
+max_spread_deg: 25
+dead_zone_deg: 8
+max_target_deg: 130  # 拒绝后方声源，实际指令仍受 head_yaw 软限位约束
+speed_deg_s: 40
+hold_seconds: 1

@@ -1,0 +1,22 @@
+behaviors:
+  face_follow:
+    available: true
+    auto_start: false
+    config: behavior/face_follow.yaml
+    requires: [vision, motion]
+    resources: [head_yaw, head_pitch]
+    priority: 10
+  sound_turn:
+    available: true
+    auto_start: false
+    config: behavior/sound_turn.yaml
+    requires: [speech, motion]
+    resources: [head_yaw]
+    priority: 20
+  auto_greet:
+    available: true
+    auto_start: false
+    config: behavior/auto_greet.yaml
+    requires: [vision, speech]
+    resources: [speech_output, expression, right_arm_swing, left_arm_swing]
+    priority: 5

@@ -40,6 +40,8 @@ def face_observation_to_ros(observation, message_type, frame_id):
     message.confidence = float(target.confidence)
     message.image_width = int(target.image_width)
     message.image_height = int(target.image_height)
+    message.person_id = target.person_id
+    message.identity_pending = target.identity_pending
     return message
 
 
@@ -66,6 +68,8 @@ def ros_to_face_observation(message, *, monotonic_time=None):
             int(message.image_width),
             int(message.image_height),
             True,
+            person_id=str(message.person_id),
+            identity_pending=bool(message.identity_pending),
         )
     faces = (target,) if target is not None else ()
     return FaceObservation(

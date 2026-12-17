@@ -1,8 +1,14 @@
+from .commands import intelligence
 from .commands import vision, input as input_command, motion, display, speech, status
 
 
 def dispatch(ctx):
     command = ctx.args.command
+    if command == "person":
+        from .commands import person
+        return person.run(ctx)
+    if command == "intelligence":
+        return intelligence.run(ctx)
     if command in {"version", "capabilities", "status"}:
         return status.run(ctx)
     if command in {"say", "listen"}:

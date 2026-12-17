@@ -13,6 +13,9 @@ class FaceDetection:
     image_width: int
     image_height: int
     confirmed: bool = True
+    landmarks: tuple[tuple[float, float], ...] = ()
+    person_id: str = ""
+    identity_pending: bool = False
 
     @property
     def center(self):

@@ -1,0 +1,6 @@
+# Empty selects all registered behaviors.
+string behavior
+---
+bool success
+string json
+string message

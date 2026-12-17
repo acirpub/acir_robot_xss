@@ -60,6 +60,39 @@ def build_parser():
                      help="left/right [swing/point] forward/backward/up/down [角度]")
     arm.add_argument("--speed", type=float, default=80, help="速度（度/秒）")
 
+    intelligence = sub.add_parser("intelligence", help="管理常驻 ROS 2 智能行为")
+    operations = intelligence.add_subparsers(dest="operation", required=True)
+    operations.add_parser("list", help="列出已注册行为")
+    operations.add_parser("status", help="查询行为状态").add_argument("behavior", nargs="?", default="")
+    for verb in ("config", "disable", "pause", "resume"):
+        operations.add_parser(verb).add_argument("behavior")
+    for verb in ("enable", "configure"):
+        op = operations.add_parser(verb)
+        op.add_argument("behavior")
+        op.add_argument("--config", dest="behavior_file", help="客户端 YAML 参数文件")
+        op.add_argument("--set", dest="settings", action="append", default=[],
+                        metavar="KEY=VALUE", help="覆盖参数，支持嵌套键和重复使用")
+        op.add_argument("--greeting", help="auto_greet 单条欢迎语")
+        op.add_argument("--gesture", help="auto_greet 挥手动作")
+        op.add_argument("--expression", help="auto_greet 表情")
+        if verb == "configure":
+            op.add_argument("--reset", action="store_true", help="恢复默认配置")
+
+    person = sub.add_parser("person", help="管理本机人脸档案和问候称呼")
+    people = person.add_subparsers(dest="person_action", required=True)
+    add = people.add_parser("add", help="登记人员和单人照片")
+    add.add_argument("person_id")
+    add.add_argument("--name", required=True)
+    add.add_argument("--salutation", help="问候时的称呼，默认使用姓名")
+    add.add_argument("--photo", action="append", required=True, help="单人照片路径，可重复指定")
+    append = people.add_parser("add-photo", help="追加照片")
+    append.add_argument("person_id")
+    append.add_argument("photo")
+    people.add_parser("list", help="查看本机档案")
+    people.add_parser("reload", help="检查档案并通知视觉节点重新加载")
+    remove = people.add_parser("remove", help="删除档案、登记照片副本和特征缓存")
+    remove.add_argument("person_id")
+
     input_parser = sub.add_parser("input", help="监听物理输入事件")
     input_parser.add_argument("--key")
     input_parser.add_argument("--once", action="store_true")

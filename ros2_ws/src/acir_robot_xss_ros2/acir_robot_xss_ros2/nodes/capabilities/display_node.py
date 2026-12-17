@@ -12,6 +12,7 @@ class DisplayNode(Node):
     def __init__(self, config):
         super().__init__("display_node", namespace=config.namespace)
         self._display = Display(); self._display.start()
+        self._temporary = None
         self._status_pub = self.create_publisher(DisplayStatus, "display/status", 10)
         self.create_service(SetExpression, "display/set_expression", self._set_expression)
         self.create_service(SetText, "display/set_text", self._set_text)
@@ -30,7 +31,20 @@ class DisplayNode(Node):
         return response
 
     def _set_expression(self, request, response):
-        return self._reply(response, lambda: self._display.set_expression(request.expression))
+        # The default mutually exclusive service group serializes changes and restores.
+        if request.restore:
+            if not self._temporary or request.temporary_id != self._temporary[0]:
+                response.success = True
+                return response
+            expression = self._temporary[1]
+        else:
+            expression = request.expression
+        previous = self._display.get_status()["expression"]
+        self._reply(response, lambda: self._display.set_expression(expression))
+        if response.success:
+            self._temporary = ((request.temporary_id, previous)
+                               if request.temporary_id and not request.restore else None)
+        return response
 
     def _set_text(self, request, response):
         return self._reply(response, lambda: self._display.set_text(

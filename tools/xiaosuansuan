@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -eo pipefail
 
-PROJECT_DIR="${ACIR_ROBOT_XSS_HOME:-$HOME/acir_robot_xss}"
-CONDA_PYTHON="${ACIR_ROBOT_XSS_PYTHON:-$HOME/miniconda3/envs/acir_robot_xss/bin/python}"
-ROS_DISTRO_NAME="${ACIR_ROBOT_XSS_ROS_DISTRO:-jazzy}"
+PROJECT_DIR="${ACIR_ROBOT_XSS_HOME:-$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/..}"
+PROJECT_DIR="$(cd -- "$PROJECT_DIR" && pwd -P)"
+source "$PROJECT_DIR/tools/runtime.sh"
+xss_resolve_runtime "$PROJECT_DIR"
 
 # Sourcing ROS is harmless for direct mode and makes configured ros2 mode work
 # without requiring users to prepare every shell manually.
@@ -21,5 +22,6 @@ if [[ ! -x "$CONDA_PYTHON" ]]; then
     exit 1
 fi
 
+export XSS_CLI_CALLER_DIR="$PWD"
 cd "$PROJECT_DIR"
 exec "$CONDA_PYTHON" -m acir_robot_xss.cli.main "$@"

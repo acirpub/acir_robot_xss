@@ -23,5 +23,6 @@ setup(
         "motion_node = acir_robot_xss_ros2.nodes.capabilities.motion_node:main",
         "input_node = acir_robot_xss_ros2.nodes.capabilities.input_node:main",
         "robot_state_node = acir_robot_xss_ros2.nodes.system.robot_state_node:main",
+        "intelligence_node = acir_robot_xss_ros2.nodes.intelligence.intelligence_node:main",
     ]},
 )

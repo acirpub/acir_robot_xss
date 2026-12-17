@@ -113,6 +113,7 @@ class FacePerception(Capability):
         self._latest = None
         self._last_detection = 0.0
         self._process_guard = threading.Lock()
+        self._recognizer = None
         self._next_error_log = 0.0
 
     def start(self):
@@ -149,6 +150,14 @@ class FacePerception(Capability):
                         min_neighbors=self.config.min_neighbors,
                         min_face_size=self.config.min_face_size,
                     )
+            if self.config.backend == "buffalo_s" and hasattr(self.detector, "detect_with_landmarks"):
+                try:
+                    from .face_recognition import FaceRecognitionConfig, FaceRecognizer
+                    settings = FaceRecognitionConfig.from_yaml()
+                    if settings.enabled:
+                        self._recognizer = FaceRecognizer(settings, self.config)
+                except Exception as exc:
+                    log.warning("Face identification disabled, keeping detection: %s", exc)
             self.tracker.reset()
             self._latest = None
             self._last_detection = 0.0
@@ -180,14 +189,17 @@ class FacePerception(Capability):
                     (detection_width, detection_height),
                     interpolation=interpolation,
                 )
-            raw = self.detector.detect(detection_image)
+            recognizer = self._recognizer
+            detect = self.detector.detect_with_landmarks if recognizer else self.detector.detect
+            raw = detect(detection_image)
             if (width, height) != (detection_width, detection_height):
                 scale_x = width / detection_width
                 scale_y = height / detection_height
                 raw = tuple(
                     (x * scale_x, y * scale_y, box_width * scale_x,
-                     box_height * scale_y, confidence)
-                    for x, y, box_width, box_height, confidence in raw
+                     box_height * scale_y, confidence,
+                     tuple((px * scale_x, py * scale_y) for px, py in extra[0]) if extra else ())
+                    for x, y, box_width, box_height, confidence, *extra in raw
                 )
             faces, target = self.tracker.update(
                 raw,
@@ -196,6 +208,10 @@ class FacePerception(Capability):
                 image_width=width,
                 image_height=height,
             )
+            if recognizer:
+                target = recognizer.observe(frame, target)
+                if target is not None:
+                    faces = tuple(target if f.track_id == target.track_id else f for f in faces)
             observation = FaceObservation(
                 faces, target, frame.timestamp, frame.monotonic_time, frame.sequence
             )
@@ -246,6 +262,9 @@ class FacePerception(Capability):
             self.state = "STOPPING"
         if subscription:
             subscription.close()
+        if self._recognizer:
+            self._recognizer.close()
+            self._recognizer = None
         self._observations.close()
         with self._guard:
             self._latest = None

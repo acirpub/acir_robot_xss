@@ -1,4 +1,7 @@
 string expression
+# Optional temporary expression. Restore is conditional on still owning the display.
+string temporary_id
+bool restore
 ---
 bool success
 string message

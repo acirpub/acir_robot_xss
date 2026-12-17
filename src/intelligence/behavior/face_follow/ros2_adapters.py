@@ -13,15 +13,34 @@ import time
 import numpy as np
 
 try:
-    from ....capabilities._support import Events
+    from ....capabilities._support import DeviceLock, Events
     from ....capabilities.motion import JointCapability, JointStatus
     from ....capabilities.types import CapabilityError, Code, Result
     from ....capabilities.vision import VisionFrame
 except ImportError:
-    from capabilities._support import Events
+    from capabilities._support import DeviceLock, Events
     from capabilities.motion import JointCapability, JointStatus
     from capabilities.types import CapabilityError, Code, Result
     from capabilities.vision import VisionFrame
+
+
+def follow_lock(node):
+    return DeviceLock(f"face_follow:{node.get_namespace()}")
+
+
+def stream_health(perception, motion, now, max_age=1.0):
+    if motion.manual_override:
+        return "MANUAL_OVERRIDE"
+    if now < getattr(motion, "sound_until", 0.):
+        return "SOUND_TURN"
+    if not motion.feedback_fresh(now, max_age):
+        return "No fresh head feedback on motion/joint_states"
+    try:
+        if now - perception.get_latest().monotonic_time <= max_age:
+            return ""
+    except CapabilityError:
+        pass
+    return "No fresh observations on perception/face_target"
 
 
 def _stamp_seconds(stamp):
@@ -192,6 +211,9 @@ class RosMotionClient:
         self._capabilities_service_type = capabilities_service_type
         self._guard = threading.RLock()
         self._feedback_ready = threading.Event()
+        self._feedback_at = None
+        self._manual_override = False
+        self.sound_until = 0.
         self._statuses = ()
         self._capabilities = ()
         self._head_publisher = node.create_publisher(
@@ -212,8 +234,16 @@ class RosMotionClient:
         )
         with self._guard:
             self._statuses = statuses
+            self._feedback_at = time.monotonic()
         if statuses:
             self._feedback_ready.set()
+
+    def feedback_fresh(self, now, max_age):
+        with self._guard:
+            valid = {item.name for item in self._statuses if item.position_valid}
+            return (self._feedback_at is not None and now - self._feedback_at <= max_age
+                    and bool(self._capabilities)
+                    and all(item.name in valid for item in self._capabilities))
 
     @staticmethod
     def _wait_future(future, timeout):
@@ -278,7 +308,33 @@ class RosMotionClient:
         with self._guard:
             return self._statuses
 
+    @property
+    def manual_override(self):
+        return self._manual_override
+
+    @manual_override.setter
+    def manual_override(self, value):
+        with self._guard:
+            self._manual_override = value
+            if value:
+                self.sound_until = 0.
+
+    def turn_to_sound(self, command, until):
+        with self._guard:
+            if self.manual_override or time.monotonic() < self.sound_until:
+                raise CapabilityError(Code.BUSY, "Head is occupied")
+            self._publish([command])
+            self.sound_until = until
+
     def set_positions(self, targets):
+        # Recheck under the same lock as sound publication: a face callback
+        # may have passed stream_health just before a greeting arrived.
+        with self._guard:
+            if self.manual_override or time.monotonic() < self.sound_until:
+                raise CapabilityError(Code.BUSY, "Head is occupied")
+            return self._publish(targets)
+
+    def _publish(self, targets):
         if self.state != "READY":
             raise CapabilityError(Code.NOT_READY, "ROS motion client is not ready")
         targets = tuple(targets)

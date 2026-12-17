@@ -48,6 +48,13 @@ cd ~/acir_robot_xss
 
 ### ROS 2持久客户端版本
 
+Conda 安装目录、环境名和 ROS 发行版统一在 configs/runtime.yaml 设置。可以先运行以下检查，无需密钥，不会启动对话或机器人节点。
+
+```bash
+bash examples/dialogue_robot/run_ros2_dialogue.sh --check-env
+```
+
+
 先启动能力节点：
 
 ```bash

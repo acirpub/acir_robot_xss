@@ -153,6 +153,9 @@ class BuffaloSDetector:
         return tuple(candidates[index] for index in kept)
 
     def detect(self, image):
+        return tuple(row[:5] for row in self.detect_with_landmarks(image))
+
+    def detect_with_landmarks(self, image):
         tensor, scale, image_width, image_height = self._prepare(image)
         outputs = self._session.run(None, {self._input_name: tensor})
         if len(outputs) < len(self._STRIDES) * 2:
@@ -180,12 +183,19 @@ class BuffaloSDetector:
             if indices.size == 0:
                 continue
             boxes = self._decode(points[indices], distances[indices] * stride)
-            for box, score in zip(boxes, scores[indices]):
+            landmarks = [()] * len(indices)
+            if len(outputs) >= 3 * level_count:
+                offsets = np.asarray(outputs[level + 2 * level_count])
+                if offsets.size == points.shape[0] * 10:
+                    delta = offsets.reshape(-1, 5, 2)[indices] * stride
+                    landmarks = (points[indices, None, :] + delta) / scale
+            for box, score, marks in zip(boxes, scores[indices], landmarks):
                 x1 = max(0.0, float(box[0]) / scale)
                 y1 = max(0.0, float(box[1]) / scale)
                 x2 = min(float(image_width), float(box[2]) / scale)
                 y2 = min(float(image_height), float(box[3]) / scale)
                 if x2 > x1 and y2 > y1:
-                    candidates.append((x1, y1, x2 - x1, y2 - y1, float(score)))
+                    candidates.append((x1, y1, x2 - x1, y2 - y1, float(score),
+                                       tuple(map(tuple, marks))))
         candidates.sort(key=lambda item: item[4], reverse=True)
         return self._nms(candidates[:self.top_k])

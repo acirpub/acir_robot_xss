@@ -4,9 +4,7 @@ ros2:
   namespace: /xss_m2601_001
   domain_id: 10
   rmw_implementation: rmw_fastrtps_cpp
-  # Leave empty to use the ROS-generated entry point interpreter.
-  # Robot deployments can point this at their isolated capability environment.
-  python_executable: /home/acir/miniconda3/envs/acir_robot_xss/bin/python
+  # Node interpreter is resolved from configs/runtime.yaml.
   nodes:
     speech: true
     vision: true
@@ -14,6 +12,7 @@ ros2:
     motion: true
     input: true
     robot_state: true
+    intelligence: true
   startup:
     # Initialize every configured joint to its logical home before motion
     # topics, services, and actions become available.

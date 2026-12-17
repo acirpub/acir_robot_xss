@@ -21,6 +21,11 @@ configs/private/
 
 # Model weights are distributed separately and must not be committed to Git.
 **/models/
+# Agent model clients are source code. Keep weights and other artifacts ignored.
+!/src/agent/models/
+/src/agent/models/**
+!/src/agent/models/**/
+!/src/agent/models/**/*.py
 *.pt
 *.pth
 *.onnx
@@ -33,3 +38,6 @@ install/wheels/
 *.tar
 *.tar.gz
 *.zip
+
+# Private enrollment photos, profiles and embeddings.
+/data/persons/

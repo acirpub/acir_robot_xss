@@ -14,12 +14,12 @@ if str(ROOT / "src") not in sys.path:
 
 try:
     from .behavior import FaceFollow, FaceFollowConfig
-    from .ros2_adapters import RosFacePerceptionSource, RosMotionClient
+    from .ros2_adapters import RosFacePerceptionSource, RosMotionClient, follow_lock, stream_health
     from ....runtime import EventBus
 except ImportError:
     from intelligence.behavior import FaceFollow, FaceFollowConfig
     from runtime import EventBus
-    from ros2_adapters import RosFacePerceptionSource, RosMotionClient
+    from ros2_adapters import RosFacePerceptionSource, RosMotionClient, follow_lock, stream_health
 
 
 def parser():
@@ -94,11 +94,14 @@ def main(argv=None):
         motion,
         FaceFollowConfig.from_yaml(args.behavior_config),
         event_bus=event_bus,
+        stream_health=lambda now: stream_health(perception, motion, now),
     )
+    owner = follow_lock(node)
     status_subscription = follow.subscribe_status(
         lambda status: logging.info("face-follow state: %s", status)
     )
     try:
+        owner.acquire()
         perception.start()
         motion.start(args.connect_timeout)
         perception.wait_for_observation(args.connect_timeout)
@@ -123,6 +126,7 @@ def main(argv=None):
                 resource.close()
             except Exception:
                 logging.exception("Failed to close %s", type(resource).__name__)
+        owner.release()
         executor.shutdown(timeout_sec=2.0)
         spin_thread.join(timeout=2.0)
         for resource in (motion, perception):

@@ -22,6 +22,7 @@ class _Track:
     confidence: float
     hits: int = 1
     missed: int = 0
+    landmarks: tuple = ()
 
 
 class FaceTracker:
@@ -67,6 +68,7 @@ class FaceTracker:
                 for old, new in zip(track.bbox, raw[:4])
             )
             track.confidence = float(raw[4])
+            track.landmarks = raw[5] if len(raw) > 5 else ()
             track.hits += 1
             track.missed = 0
             unmatched_tracks.remove(track_id)
@@ -79,7 +81,8 @@ class FaceTracker:
             track_id = self._next_id
             self._next_id += 1
             self._tracks[track_id] = _Track(
-                track_id, tuple(float(value) for value in raw[:4]), float(raw[4])
+                track_id, tuple(float(value) for value in raw[:4]), float(raw[4]),
+                landmarks=raw[5] if len(raw) > 5 else (),
             )
         for track_id in tuple(self._tracks):
             if self._tracks[track_id].missed > self.max_missed_frames:
@@ -91,7 +94,7 @@ class FaceTracker:
             FaceDetection(
                 track.track_id, track.bbox, track.confidence, timestamp,
                 frame_sequence, image_width, image_height,
-                track.hits >= self.confirm_hits,
+                track.hits >= self.confirm_hits, landmarks=track.landmarks,
             )
             for track in self._tracks.values() if track.missed == 0
         )

@@ -1,4 +1,5 @@
 import threading
+import time
 
 import numpy as np
 
@@ -42,10 +43,11 @@ class AudioDevices:
         channels = 1 if audio.ndim == 1 else audio.shape[1]
         rate = int(sample_rate * speed)
         index = 0
+        first_buffer = None
         finished = threading.Event()
 
         def callback(outdata, frames, timing, status):
-            nonlocal index
+            nonlocal index, first_buffer
             if status:
                 raise sd.CallbackAbort
             outdata.fill(0)
@@ -55,6 +57,8 @@ class AudioDevices:
             if part.ndim == 1:
                 part = part[:, None]
             outdata[:len(part)] = part
+            if index == 0 and len(part):
+                first_buffer = time.monotonic()
             index += len(part)
             if index >= len(audio):
                 raise sd.CallbackStop
@@ -73,6 +77,7 @@ class AudioDevices:
                     break
             if not interrupted() and index < len(audio):
                 raise OSError("Audio output terminated before all samples were played")
+        return first_buffer
 
     def close(self):
         if self.input:
